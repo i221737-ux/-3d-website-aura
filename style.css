@@ -174,3 +174,14 @@ body[data-product="oudRoyale"] .reveal{background:radial-gradient(ellipse at 30%
 
 /* AI collection photo above the product cards */
 .collection-hero{display:block;width:100%;border-radius:20px;margin:10px 0 40px;box-shadow:0 30px 80px #000a,0 0 0 1px #f3c24a22}
+
+/* ===== realistic photo unboxing (replaces the 3D model) ===== */
+#stage.photo-stage{overflow:hidden;background:#050304}
+#stage.photo-stage img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:center 55%;opacity:0;will-change:opacity,transform;transform-origin:50% 60%;backface-visibility:hidden}
+#stage.photo-stage img:first-child{opacity:1}
+#stage .photo-shade{position:absolute;inset:0;pointer-events:none;opacity:.45;
+  background:radial-gradient(ellipse at 60% 55%,transparent 35%,#000000b0 100%),linear-gradient(90deg,#000000aa 0%,transparent 45%)}
+@media (max-width:800px){
+  #stage.photo-stage img{object-position:58% 50%}
+  #stage .photo-shade{background:radial-gradient(ellipse at 50% 40%,transparent 30%,#000000b0 100%),linear-gradient(0deg,#000000cc 0%,transparent 55%)}
+}
