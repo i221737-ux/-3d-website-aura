@@ -1,13 +1,20 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /* ================= PRODUCT SETTINGS (edit here) ================= */
-const PRODUCT = { name: 'AURA Legacy Perfume (50ml)', price: 3499, whatsapp: '923070058110' };
+const PRODUCT = {
+  name: 'AURA Love Spell Perfume (50ml)',
+  variant: 'LOVE SPELL',
+  price: 3499,
+  whatsapp: '923070058110',   // international format, no + or spaces
+  phoneOnBox: '03070055110',  // as printed on the box
+};
 /* =============================================================== */
 
-const GOLD = '#d8b062', GOLD2 = '#f6dc9c', NAVY = '#0f1d47';
+const MAROON = '#3e1316', MAROON_D = '#2c0d10';
+const FOIL = ['#ffe27a', '#f7b733', '#ee7a1f', '#d9481a']; // printed gold → orange bands
+const GOLDTXT = ['#ffe9a0', '#f3c24a', '#d9902a'];
 
 // ---------- small UI bits ----------
 document.getElementById('yr').textContent = new Date().getFullYear();
@@ -23,263 +30,289 @@ document.getElementById('plus').onclick = () => { qty = Math.min(20, qty + 1); u
 document.getElementById('minus').onclick = () => { qty = Math.max(1, qty - 1); updateOrder(); };
 updateOrder();
 
-// ---------- wait for fonts so canvas text looks right ----------
 await Promise.race([
-  Promise.all(['600 80px Cinzel', 'italic 40px "Cormorant Garamond"', '400 40px Cinzel'].map(f => document.fonts.load(f))),
+  Promise.all(['500 80px Cinzel', 'italic 600 40px "Cormorant Garamond"', '500 40px Inter'].map(f => document.fonts.load(f))),
   new Promise(r => setTimeout(r, 2500)),
 ]);
 
-// ---------- canvas texture helpers ----------
-function canvasTex(w, h, draw) {
+// ================= canvas helpers =================
+function canvasTex(w, h, draw, srgb = true) {
   const c = document.createElement('canvas'); c.width = w; c.height = h;
   draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c);
-  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+  if (srgb) t.colorSpace = THREE.SRGBColorSpace;
+  t.anisotropy = 8;
   return t;
 }
-function goldGrad(ctx, y0, y1) {
-  const g = ctx.createLinearGradient(0, y0, 0, y1);
-  g.addColorStop(0, GOLD2); g.addColorStop(.5, GOLD); g.addColorStop(1, '#9a7330');
-  return g;
+const vgrad = (ctx, y0, y1, stops) => { const g = ctx.createLinearGradient(0, y0, 0, y1); stops.forEach((c, i) => g.addColorStop(i / (stops.length - 1), c)); return g; };
+function text(ctx, s, x, y, font, fill, spacing = 0) {
+  ctx.save(); ctx.font = font; ctx.fillStyle = fill; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  if ('letterSpacing' in ctx) ctx.letterSpacing = spacing + 'px';
+  ctx.fillText(s, x, y); ctx.restore();
 }
-function smoke(ctx, x, h, amp, phase, width = 1) {
-  ctx.save();
-  ctx.globalCompositeOperation = 'lighter';
-  for (let k = 0; k < 3; k++) {
-    ctx.beginPath();
-    for (let y = 0; y <= h; y += 4) {
-      const xx = x + Math.sin(y / 70 + phase + k * .6) * amp + Math.sin(y / 23 + k) * amp * .25;
-      y === 0 ? ctx.moveTo(xx, y) : ctx.lineTo(xx, y);
-    }
-    ctx.strokeStyle = `rgba(240,190,100,${.35 - k * .09})`;
-    ctx.lineWidth = (3 + k * 5) * width;
-    ctx.shadowColor = '#ffb84d'; ctx.shadowBlur = 25;
+function divider(ctx, cx, y, w, col = '#f3c24a') {
+  ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx - 16, y); ctx.moveTo(cx + 16, y); ctx.lineTo(cx + w, y); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(cx, y - 13); ctx.lineTo(cx + 4, y); ctx.lineTo(cx, y + 13); ctx.lineTo(cx - 4, y); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(cx - 9, y); ctx.lineTo(cx, y - 3); ctx.lineTo(cx + 9, y); ctx.lineTo(cx, y + 3); ctx.fill();
+  ctx.restore();
+}
+function wisp(ctx, pts, width = 1) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.lineCap = 'round';
+  for (let k = 0; k < 4; k++) {
+    ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+    for (let i = 1; i < pts.length - 1; i++) { const xc = (pts[i][0] + pts[i + 1][0]) / 2, yc = (pts[i][1] + pts[i + 1][1]) / 2; ctx.quadraticCurveTo(pts[i][0], pts[i][1], xc, yc); }
+    ctx.lineTo(...pts.at(-1));
+    ctx.strokeStyle = ['rgba(255,236,150,.9)', 'rgba(255,190,60,.5)', 'rgba(240,120,30,.28)', 'rgba(200,70,20,.15)'][k];
+    ctx.lineWidth = [2, 6, 14, 28][k] * width; ctx.shadowColor = '#ff9a2e'; ctx.shadowBlur = 18 * width;
+    ctx.stroke();
+    pts = pts.map(([x, y], i) => [x + Math.sin(i + k) * 6, y + Math.cos(i * 1.3 + k) * 5]);
+  }
+  ctx.restore();
+}
+function vineWisp(ctx, x, y0, y1, amp, ph) {
+  const pts = []; for (let y = y0; y <= y1; y += 40) pts.push([x + Math.sin(y / 90 + ph) * amp + Math.sin(y / 31) * amp * .3, y]);
+  wisp(ctx, pts, .6);
+}
+function flameDrop(ctx, x, y, s) {
+  ctx.save(); ctx.globalCompositeOperation = 'lighter'; ctx.strokeStyle = 'rgba(255,180,60,.75)'; ctx.lineWidth = 3; ctx.shadowColor = '#ff8a1e'; ctx.shadowBlur = 14;
+  for (const k of [1, .7, .42]) {
+    ctx.beginPath(); ctx.moveTo(x, y - s * k);
+    ctx.bezierCurveTo(x + s * .55 * k, y - s * .2 * k, x + s * .5 * k, y + s * .55 * k, x, y + s * .6 * k);
+    ctx.bezierCurveTo(x - s * .5 * k, y + s * .55 * k, x - s * .55 * k, y - s * .2 * k, x, y - s * k);
     ctx.stroke();
   }
   ctx.restore();
 }
 function logo(ctx, cx, cy, r) {
   ctx.save();
-  ctx.strokeStyle = goldGrad(ctx, cy - r, cy + r); ctx.lineWidth = r * .05;
+  ctx.strokeStyle = vgrad(ctx, cy - r, cy + r, ['#ffd85a', '#f7a531', '#e8582a']); ctx.lineWidth = r * .035;
   ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.stroke();
-  ctx.fillStyle = goldGrad(ctx, cy - r, cy + r);
-  ctx.font = `600 ${r * 1.45}px Cinzel, serif`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  ctx.fillText('A', cx, cy + r * .08);
-  // swirl of smoke through the logo
-  ctx.globalCompositeOperation = 'lighter';
-  ctx.strokeStyle = 'rgba(255,200,110,.55)'; ctx.lineWidth = r * .04; ctx.shadowColor = '#ffb84d'; ctx.shadowBlur = r * .3;
-  ctx.beginPath();
-  ctx.moveTo(cx - r * 1.1, cy + r * .1);
-  ctx.bezierCurveTo(cx - r * .4, cy - r * .6, cx + r * .2, cy + r * .5, cx + r * 1.1, cy - r * .3);
-  ctx.stroke();
   ctx.restore();
+  text(ctx, 'A', cx, cy + r * .1, `500 ${r * 1.55}px Cinzel, serif`, vgrad(ctx, cy - r, cy + r, ['#ffe9a0', '#f5c440', '#e9a22a']));
+  wisp(ctx, [[cx - r * 1.45, cy - r * .45], [cx - r * 1.0, cy - r * .15], [cx - r * .4, cy + r * .1], [cx + .1 * r, cy - r * .2], [cx + r * .6, cy + r * .2], [cx + r * 1.2, cy + r * .5], [cx + r * 1.5, cy + r * .55]], r / 160);
 }
-function divider(ctx, cx, y, w) {
-  ctx.save(); ctx.strokeStyle = GOLD; ctx.fillStyle = GOLD; ctx.lineWidth = 2;
-  ctx.beginPath(); ctx.moveTo(cx - w, y); ctx.lineTo(cx - 14, y); ctx.moveTo(cx + 14, y); ctx.lineTo(cx + w, y); ctx.stroke();
-  ctx.beginPath(); ctx.moveTo(cx, y - 8); ctx.lineTo(cx + 6, y); ctx.lineTo(cx, y + 8); ctx.lineTo(cx - 6, y); ctx.fill();
-  ctx.restore();
+function paper(ctx, w, h, base = MAROON) {
+  ctx.fillStyle = base; ctx.fillRect(0, 0, w, h);
+  const img = ctx.getImageData(0, 0, w, h), d = img.data;
+  for (let i = 0; i < d.length; i += 4) { const n = (Math.random() - .5) * 14; d[i] += n; d[i + 1] += n * .7; d[i + 2] += n * .7; }
+  ctx.putImageData(img, 0, 0);
 }
-function text(ctx, s, x, y, font, fill, spacing = 0) {
-  ctx.save(); ctx.font = font; ctx.fillStyle = fill; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-  if (ctx.letterSpacing !== undefined) ctx.letterSpacing = spacing + 'px';
-  ctx.fillText(s, x, y); ctx.restore();
-}
-function navyBg(ctx, w, h) {
-  const g = ctx.createLinearGradient(0, 0, w, 0);
-  g.addColorStop(0, '#08102b'); g.addColorStop(.5, NAVY); g.addColorStop(1, '#08102b');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  // subtle paper grain
-  for (let i = 0; i < 6000; i++) { ctx.fillStyle = `rgba(255,255,255,${Math.random() * .025})`; ctx.fillRect(Math.random() * w, Math.random() * h, 2, 2); }
-}
+const band = (ctx, y, h, w) => { ctx.fillStyle = vgrad(ctx, y, y + h, FOIL); ctx.fillRect(0, y, w, h); };
 
-// Box wrap: front of the cylinder is the horizontal centre of the canvas
-const boxTex = canvasTex(2048, 1024, (ctx, w, h) => {
-  navyBg(ctx, w, h);
-  [.3, .7, .05, .95].forEach((p, i) => smoke(ctx, w * p, h, 30, i * 1.7, i < 2 ? 1 : .7));
+// ================= textures =================
+// COVER wrap. u = 0.5 front, 0.25 left side, 0.75 right side, 0/1 back seam.
+const coverTex = canvasTex(2048, 1000, (ctx, w, h) => {
+  paper(ctx, w, h);
+  band(ctx, 0, 24, w);
+  [.33, .67, .1, .9].forEach((p, i) => vineWisp(ctx, w * p, 60, h - 40, 26, i * 2));
+  [[180, 40], [380, 52], [520, 36], [700, 46]].forEach(([y, s]) => { flameDrop(ctx, 8, y, s); flameDrop(ctx, w - 8, y, s); });
   const cx = w / 2;
-  logo(ctx, cx, 250, 130);
-  text(ctx, 'AURA', cx, 470, '600 120px Cinzel, serif', goldGrad(ctx, 420, 520), 22);
-  text(ctx, 'By Ayaan', cx, 575, 'italic 50px "Cormorant Garamond", serif', GOLD2);
-  divider(ctx, cx, 625, 190);
-  text(ctx, 'Where Elegance Lingers', cx, 680, 'italic 48px "Cormorant Garamond", serif', GOLD2);
-  divider(ctx, cx, 735, 190);
-  text(ctx, 'LEGACY', cx, 880, '600 64px Cinzel, serif', goldGrad(ctx, 850, 910), 8);
-  text(ctx, 'PERFUME', cx, 940, '400 26px Cinzel, serif', GOLD, 10);
-  text(ctx, 'MADE IN PAKISTAN', cx - 330, 900, '400 22px Inter, sans-serif', GOLD, 2);
-  text(ctx, '50ML', cx + 330, 900, '400 22px Inter, sans-serif', GOLD, 2);
-  // back side text (u = 0 / 1 edges)
-  text(ctx, 'BE UNFORGETTABLE.', 0, 400, '400 30px Cinzel', GOLD2, 4); text(ctx, 'BE UNFORGETTABLE.', w, 400, '400 30px Cinzel', GOLD2, 4);
-  text(ctx, 'BE AUTHENTIC.', 0, 450, '400 30px Cinzel', GOLD2, 4); text(ctx, 'BE AUTHENTIC.', w, 450, '400 30px Cinzel', GOLD2, 4);
+  logo(ctx, cx, 230, 150);
+  text(ctx, 'AURA', cx, 495, '500 132px Cinzel, serif', vgrad(ctx, 440, 550, GOLDTXT), 26);
+  text(ctx, 'By Ayaan', cx, 640, 'italic 600 52px "Cormorant Garamond", serif', '#f3c24a');
+  divider(ctx, cx, 690, 190);
+  text(ctx, 'Where Elegance Lingers', cx, 750, 'italic 600 50px "Cormorant Garamond", serif', '#f3c24a');
+  divider(ctx, cx, 810, 190);
+  const lx = w * .25;
+  text(ctx, 'AURA', lx, 180, '500 60px Cinzel', '#f3c24a', 10);
+  text(ctx, 'Where Elegance Lingers', lx, 240, 'italic 600 34px "Cormorant Garamond"', '#f3c24a');
+  divider(ctx, lx, 285, 120);
+  text(ctx, 'BE UNFORGETTABLE.', lx, 350, '500 30px Inter', '#f3c24a', 2);
+  text(ctx, 'BE AUTHENTIC.', lx, 400, '500 30px Inter', '#f3c24a', 2);
+  divider(ctx, lx, 460, 120);
+  text(ctx, 'CONTACT INFO:', lx, 700, '600 32px Inter', '#f3c24a', 2);
+  text(ctx, PRODUCT.phoneOnBox, lx, 745, '500 30px Inter', '#f3c24a', 1);
+  const rx = w * .75;
+  text(ctx, 'AURA', rx, 180, '500 60px Cinzel', '#f3c24a', 10);
+  text(ctx, 'Where Elegance Lingers', rx, 240, 'italic 600 34px "Cormorant Garamond"', '#f3c24a');
+  divider(ctx, rx, 285, 120);
+  ['AURA is more than a fragrance;', "it's an unforgettable presence.", 'Crafted for those who leave a', 'lasting impression.'].forEach((l, i) => text(ctx, l, rx, 340 + i * 34, '400 24px Inter', '#f3c24a'));
+  divider(ctx, rx, 500, 120);
+  text(ctx, 'CAUTION:', rx, 640, '700 28px Inter', '#f3c24a', 1);
+  ['Flammable. Keep away from', 'heat or flame. For external use', 'only. Avoid contact with eyes.', 'Keep out of reach of children.'].forEach((l, i) => text(ctx, l, rx, 680 + i * 30, '400 22px Inter', '#f3c24a'));
+  // silver line + thin foil line at the bottom edge of the cover
+  ctx.fillStyle = vgrad(ctx, h - 40, h - 30, ['#8a8a90', '#eeeef2', '#77777d']); ctx.fillRect(0, h - 40, w, 6);
+  band(ctx, h - 10, 10, w);
 });
-const lidBandTex = canvasTex(2048, 256, (ctx, w, h) => { navyBg(ctx, w, h); });
-const lidTopTex = canvasTex(1024, 1024, (ctx, w, h) => {
-  const g = ctx.createRadialGradient(w / 2, h / 2, 50, w / 2, h / 2, w / 2);
-  g.addColorStop(0, '#16285e'); g.addColorStop(1, '#070d24');
-  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
-  logo(ctx, w / 2, h / 2 - 80, 190);
-  text(ctx, 'AURA', w / 2, h / 2 + 230, '600 110px Cinzel', goldGrad(ctx, h / 2 + 180, h / 2 + 280), 20);
-  ctx.strokeStyle = GOLD; ctx.lineWidth = 14; ctx.beginPath(); ctx.arc(w / 2, h / 2, w / 2 - 14, 0, 7); ctx.stroke();
+const baseTex = canvasTex(2048, 240, (ctx, w, h) => {
+  paper(ctx, w, h);
+  band(ctx, 0, 10, w);
+  band(ctx, h - 24, 24, w);
+  text(ctx, PRODUCT.variant, w / 2, 92, '500 66px Cinzel, serif', vgrad(ctx, 60, 125, ['#ffe9b0', '#f3c24a']), 4);
+  ctx.save(); ctx.strokeStyle = '#f3c24a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w / 2 - 170, 152); ctx.lineTo(w / 2 - 110, 152); ctx.moveTo(w / 2 + 110, 152); ctx.lineTo(w / 2 + 170, 152); ctx.stroke(); ctx.restore();
+  text(ctx, 'PERFUME', w / 2, 152, '600 26px Inter', '#f3c24a', 8);
+  text(ctx, 'MADE IN PAKISTAN', w * .75, 120, '600 24px Inter', '#f3c24a', 3);
+  text(ctx, '50ML', w * .25, 120, '600 24px Inter', '#f3c24a', 3);
 });
+const topTex = canvasTex(1024, 1024, (ctx, w, h) => {
+  paper(ctx, w, h);
+  ctx.strokeStyle = vgrad(ctx, 0, h, FOIL); ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(w / 2, h / 2, w / 2 - 11, 0, 7); ctx.stroke();
+});
+const plainTex = canvasTex(512, 256, (ctx, w, h) => paper(ctx, w, h, '#3a1316'));
 const labelTex = canvasTex(1024, 1400, (ctx, w, h) => {
-  ctx.clearRect(0, 0, w, h);
-  smoke(ctx, w * .5, h * .45, 60, 1, .8);
-  logo(ctx, w / 2, 330, 190);
-  text(ctx, 'AURA', w / 2, 640, '600 150px Cinzel', goldGrad(ctx, 580, 700), 22);
-  text(ctx, 'By Ayaan', w / 2, 770, 'italic 64px "Cormorant Garamond"', GOLD2);
-  text(ctx, 'Where Elegance Lingers', w / 2, 860, 'italic 62px "Cormorant Garamond"', GOLD2);
-  divider(ctx, w / 2, 930, 220);
-  text(ctx, 'LEGACY', w / 2, 1080, '600 90px Cinzel', goldGrad(ctx, 1040, 1120), 8);
-  text(ctx, '50 ML', w / 2, 1180, '400 40px Cinzel', GOLD, 6);
+  const cx = w / 2;
+  ctx.save(); ctx.strokeStyle = vgrad(ctx, 150, 530, ['#f5d27a', '#c99a3a']); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, 340, 190, 0, 7); ctx.stroke(); ctx.restore();
+  text(ctx, 'A', cx, 360, '500 300px Cinzel', vgrad(ctx, 180, 520, ['#f9de8a', '#d6a640', '#b8862c']));
+  ctx.save(); ctx.lineCap = 'round';
+  const rib = (dy, col, lw) => { ctx.strokeStyle = col; ctx.lineWidth = lw; ctx.beginPath(); ctx.moveTo(cx - 300, 240 + dy); ctx.bezierCurveTo(cx - 150, 280 + dy, cx - 60, 470 + dy, cx + 60, 400 + dy); ctx.bezierCurveTo(cx + 160, 340 + dy, cx + 230, 480 + dy, cx + 330, 520 + dy); ctx.stroke(); };
+  rib(0, '#8a5a14', 30); rib(-4, '#e7b84e', 18); rib(-8, '#fff0b0', 6);
+  ctx.restore();
+  text(ctx, 'AURA', cx, 700, '500 150px Cinzel', vgrad(ctx, 640, 760, ['#f9de8a', '#d6a640']), 24);
+  text(ctx, 'By Ayaan', cx, 810, 'italic 600 52px "Cormorant Garamond"', '#c8963a');
+  divider(ctx, cx, 850, 200, '#c8963a');
+  text(ctx, 'Where Elegance Lingers', cx, 900, 'italic 600 52px "Cormorant Garamond"', '#c8963a');
+  divider(ctx, cx, 950, 200, '#c8963a');
+  text(ctx, PRODUCT.variant, cx, 1130, '500 84px Cinzel', vgrad(ctx, 1090, 1170, ['#e9c070', '#b8862c']), 4);
+  text(ctx, '50 ML', cx, 1220, '500 36px Cinzel', '#c8963a', 6);
 });
 
-// ---------- renderer / scene ----------
+// ================= renderer / scene =================
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+const renderer = new THREE.WebGLRenderer({ antialias: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure = 1.05;
+renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
+// background lives in the scene so the frosted glass can see it through transmission
+scene.background = canvasTex(512, 512, (ctx, w, h) => {
+  const g = ctx.createRadialGradient(w * .62, h * .42, 10, w * .62, h * .42, w * .8);
+  g.addColorStop(0, '#3a1418'); g.addColorStop(.45, '#1a080b'); g.addColorStop(1, '#070405');
+  ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
+});
+
 const pmrem = new THREE.PMREMGenerator(renderer);
-// Photo-studio environment: dark room + bright softbox strips → realistic glossy streaks on glass & gold
 function studioEnv() {
   const env = new RoomEnvironment(renderer);
-  env.children.forEach(c => { if (c.material && c.material.color) c.material.color.multiplyScalar(.35); });
-  const strip = (w, h, x, y, z, ry, col, k) => {
+  env.children.forEach(c => { if (c.material && c.material.color) c.material.color.multiplyScalar(.45); });
+  const strip = (w, h, x, y, z, ry, rx, col, k) => {
     const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
-    m.position.set(x, y, z); m.rotation.y = ry; env.add(m);
+    m.position.set(x, y, z); m.rotation.set(rx, ry, 0); env.add(m);
   };
-  strip(1.2, 9, -6, 3, 2, Math.PI / 2, 0xffffff, 9);   // tall left softbox
-  strip(1.2, 9, 6, 3, 2, -Math.PI / 2, 0xffe2b0, 7);   // warm right softbox
-  strip(10, 1, 0, 9, 0, 0, 0xffffff, 5); env.children.at(-1).rotation.x = Math.PI / 2; // overhead
-  strip(4, 3, 0, 3, 8, Math.PI, 0xffffff, 3);           // front fill
+  strip(1.4, 9, -6, 3, 2, Math.PI / 2, 0, 0xffffff, 8);
+  strip(1.4, 9, 6, 3, 2, -Math.PI / 2, 0, 0xffe2b0, 6);
+  strip(10, 1.2, 0, 9, 0, 0, Math.PI / 2, 0xffffff, 4);
+  strip(5, 3, 0, 3, 8, Math.PI, 0, 0xffffff, 3);
   return pmrem.fromScene(env, 0.03).texture;
 }
 scene.environment = studioEnv();
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
 camera.position.set(2.2, 2.0, 5.6);
-
 const controls = new OrbitControls(camera, renderer.domElement);
-controls.enableDamping = true;
-controls.enablePan = false; controls.enableZoom = false; // keep page scrolling smooth
-controls.minDistance = 3; controls.maxDistance = 9;
+controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
 controls.maxPolarAngle = Math.PI * .49;
 controls.target.set(0, .75, 0);
 controls.autoRotate = true; controls.autoRotateSpeed = .6;
 
-// lights
-scene.add(new THREE.HemisphereLight(0x8899ff, 0x110a00, .35));
-const key = new THREE.DirectionalLight(0xfff1d6, 2.2);
+scene.add(new THREE.HemisphereLight(0xffeedd, 0x1a0805, .5));
+const key = new THREE.DirectionalLight(0xfff1de, 2.4);
 key.position.set(3, 5, 4); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = key.shadow.camera.bottom = -3; key.shadow.camera.right = key.shadow.camera.top = 3;
-key.shadow.radius = 6; key.shadow.bias = -0.0005;
+key.shadow.radius = 8; key.shadow.bias = -0.0004; key.shadow.normalBias = .02;
 scene.add(key);
-const rim = new THREE.PointLight(0xffb44d, 9, 10); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
-const rim2 = new THREE.PointLight(0x4d6bff, 10, 10); rim2.position.set(3, 1, -3); scene.add(rim2);
+const rim = new THREE.PointLight(0xffa64d, 8, 10); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
+const fill = new THREE.PointLight(0xffffff, 4, 10); fill.position.set(2.5, 1.2, 3); scene.add(fill);
 
-// materials
-const gold = new THREE.MeshStandardMaterial({ color: 0xd9ab55, metalness: 1, roughness: .22 });
-const navyMat = new THREE.MeshPhysicalMaterial({ map: boxTex, roughness: .55, clearcoat: .3, clearcoatRoughness: .5 });
-const velvet = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 1, side: THREE.BackSide });
-const glass = new THREE.MeshPhysicalMaterial({ color: 0x020203, metalness: 0, roughness: .03, clearcoat: 1, clearcoatRoughness: .02, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.1 });
-// matte cap with fine grain bump for a soft-touch feel
-const grainTex = canvasTex(256, 256, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = 110 + Math.random() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); });
-grainTex.colorSpace = THREE.NoColorSpace; grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.repeat.set(3, 3);
-const matte = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: .62, metalness: .1, bumpMap: grainTex, bumpScale: .4, sheen: .4, sheenColor: 0x333344 });
-const silver = new THREE.MeshStandardMaterial({ color: 0xc8c8cc, metalness: 1, roughness: .18 });
-gold.roughness = .18;
+// ================= materials =================
+const grain = canvasTex(512, 512, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = 100 + Math.random() * 60; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); }, false);
+grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(6, 6);
+const paperMat = (map, side = THREE.FrontSide) => new THREE.MeshPhysicalMaterial({ map, side, roughness: .78, bumpMap: grain, bumpScale: .25, sheen: .15, sheenRoughness: .8, sheenColor: 0xd8c0c0, clearcoat: .08, clearcoatRoughness: .6 });
+const frosted = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0x2a2826, roughness: .3, transmission: .95, thickness: .35, envMapIntensity: 1.4, ior: 1.5, attenuationColor: 0xfff8ee, attenuationDistance: 1.5, specularIntensity: 1, clearcoat: .25, clearcoatRoughness: .4 });
+const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transmission: 1, thickness: .15, ior: 1.55, dispersion: 3, specularIntensity: 1, emissive: 0x1c1c22, clearcoat: 1, envMapIntensity: 3, flatShading: true });
+const champagne = new THREE.MeshStandardMaterial({ color: 0xe6cbb4, metalness: 1, roughness: .14 }); // rose-gold collar
+const goldMetal = new THREE.MeshStandardMaterial({ color: 0xe4c27a, metalness: 1, roughness: .16 });
+const silver = new THREE.MeshStandardMaterial({ color: 0xd0d0d4, metalness: 1, roughness: .2 });
 
-// ---------- pedestal (dark marble) ----------
+// ================= pedestal =================
 const marbleTex = canvasTex(1024, 1024, (ctx, w, h) => {
-  ctx.fillStyle = '#0d0d10'; ctx.fillRect(0, 0, w, h);
+  ctx.fillStyle = '#100a0b'; ctx.fillRect(0, 0, w, h);
   for (let i = 0; i < 40; i++) {
     ctx.beginPath(); let x = Math.random() * w, y = Math.random() * h; ctx.moveTo(x, y);
     for (let j = 0; j < 12; j++) { x += (Math.random() - .3) * 90; y += (Math.random() - .5) * 90; ctx.lineTo(x, y); }
-    ctx.strokeStyle = Math.random() < .25 ? 'rgba(200,150,80,.35)' : 'rgba(255,255,255,.06)'; ctx.lineWidth = Math.random() * 2.5; ctx.stroke();
+    ctx.strokeStyle = Math.random() < .25 ? 'rgba(200,140,80,.3)' : 'rgba(255,255,255,.05)'; ctx.lineWidth = Math.random() * 2.5; ctx.stroke();
   }
 });
 const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .18, 96), new THREE.MeshPhysicalMaterial({ map: marbleTex, roughness: .45, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .15 }));
 pedestal.position.y = -.09; pedestal.receiveShadow = true; scene.add(pedestal);
-const pedRing = new THREE.Mesh(new THREE.TorusGeometry(2.1, .012, 8, 160), gold); pedRing.rotation.x = Math.PI / 2; scene.add(pedRing);
+const pedRing = new THREE.Mesh(new THREE.TorusGeometry(2.1, .012, 8, 160), goldMetal); pedRing.rotation.x = Math.PI / 2; scene.add(pedRing);
 
-// ---------- box (units: 1 = 100mm) ----------
-const R = .425, BODY_H = 1.3, LID_H = .38, LID_R = R + .018;
+// ================= the tube box (1 unit = 100 mm) =================
+// Short open BASE at the bottom; tall COVER sits on top and lifts off; bottle stands in the base.
+const R = .425, BASE_H = .3, COVER_H = 1.3, T = .012; // T = card thickness
 const box = new THREE.Group(); scene.add(box);
+const cyl = (r, h, mat, segs = 128) => new THREE.Mesh(new THREE.CylinderGeometry(r, r, h, segs, 1, true, -Math.PI), mat);
+const cardEdge = new THREE.MeshStandardMaterial({ color: 0xc9a88a, roughness: .9 });
+const innerMat = paperMat(plainTex, THREE.BackSide);
 
-const body = new THREE.Mesh(new THREE.CylinderGeometry(R, R, BODY_H, 128, 1, true, -Math.PI), navyMat);
-body.position.y = BODY_H / 2; body.castShadow = true; box.add(body);
-const inner = new THREE.Mesh(new THREE.CylinderGeometry(R - .012, R - .012, BODY_H - .02, 64, 1, true), velvet);
-inner.position.y = BODY_H / 2 + .01; box.add(inner);
-const floor = new THREE.Mesh(new THREE.CircleGeometry(R - .01, 64), new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 1 }));
-floor.rotation.x = -Math.PI / 2; floor.position.y = .02; box.add(floor);
-const topRing = new THREE.Mesh(new THREE.RingGeometry(R - .014, R, 128), gold); topRing.rotation.x = -Math.PI / 2; topRing.position.y = BODY_H; box.add(topRing);
-const bottomRim = new THREE.Mesh(new THREE.CylinderGeometry(R + .012, R + .012, .07, 128), gold); bottomRim.position.y = .035; box.add(bottomRim);
+const base = cyl(R, BASE_H, paperMat(baseTex)); base.position.y = BASE_H / 2; base.castShadow = base.receiveShadow = true; box.add(base);
+const baseIn = cyl(R - T, BASE_H, innerMat); baseIn.position.y = BASE_H / 2; box.add(baseIn);
+const baseRim = new THREE.Mesh(new THREE.RingGeometry(R - T, R, 128), cardEdge); baseRim.rotation.x = -Math.PI / 2; baseRim.position.y = BASE_H; box.add(baseRim);
+const baseFloor = new THREE.Mesh(new THREE.CircleGeometry(R - T, 64), new THREE.MeshStandardMaterial({ map: plainTex, roughness: .95 })); baseFloor.rotation.x = -Math.PI / 2; baseFloor.position.y = .015; baseFloor.receiveShadow = true; box.add(baseFloor);
 
-// lid
-const lid = new THREE.Group(); box.add(lid);
-const LID_BASE_Y = BODY_H + .08 - LID_H; // lid overlaps the body
-const lidSide = new THREE.Mesh(new THREE.CylinderGeometry(LID_R, LID_R, LID_H, 128, 1, true), new THREE.MeshPhysicalMaterial({ map: lidBandTex, roughness: .55, clearcoat: .3, side: THREE.DoubleSide }));
-lidSide.position.y = LID_H / 2; lidSide.castShadow = true; lid.add(lidSide);
-const lidTop = new THREE.Mesh(new THREE.CircleGeometry(LID_R, 128), new THREE.MeshPhysicalMaterial({ map: lidTopTex, roughness: .5, clearcoat: .4 }));
-lidTop.rotation.x = -Math.PI / 2; lidTop.position.y = LID_H; lid.add(lidTop);
-const lidUnder = new THREE.Mesh(new THREE.CircleGeometry(LID_R - .005, 64), velvet.clone()); lidUnder.material.side = THREE.FrontSide;
-lidUnder.rotation.x = Math.PI / 2; lidUnder.position.y = LID_H - .005; lid.add(lidUnder);
-[0.025, LID_H - .02].forEach(y => { const t = new THREE.Mesh(new THREE.CylinderGeometry(LID_R + .006, LID_R + .006, .045, 128, 1, true), gold); t.position.y = y; lid.add(t); });
-const lidTorus = new THREE.Mesh(new THREE.TorusGeometry(LID_R, .012, 12, 128), gold); lidTorus.rotation.x = Math.PI / 2; lidTorus.position.y = LID_H; lid.add(lidTorus);
-lid.position.y = LID_BASE_Y;
+const cover = new THREE.Group(); box.add(cover);
+const coverSide = cyl(R, COVER_H, paperMat(coverTex)); coverSide.position.y = COVER_H / 2; coverSide.castShadow = true; cover.add(coverSide);
+const coverIn = cyl(R - T, COVER_H, innerMat); coverIn.position.y = COVER_H / 2; cover.add(coverIn);
+const coverRim = new THREE.Mesh(new THREE.RingGeometry(R - T, R, 128), cardEdge); coverRim.rotation.x = Math.PI / 2; cover.add(coverRim);
+const coverTop = new THREE.Mesh(new THREE.CircleGeometry(R, 128), paperMat(topTex)); coverTop.rotation.x = -Math.PI / 2; coverTop.position.y = COVER_H; cover.add(coverTop);
+const coverUnder = new THREE.Mesh(new THREE.CircleGeometry(R - T, 64), new THREE.MeshStandardMaterial({ map: plainTex, roughness: 1 })); coverUnder.rotation.x = Math.PI / 2; coverUnder.position.y = COVER_H - .004; cover.add(coverUnder);
+const topEdge = new THREE.Mesh(new THREE.TorusGeometry(R, .005, 8, 128), new THREE.MeshStandardMaterial({ color: 0xf2a33a, roughness: .5 })); topEdge.rotation.x = Math.PI / 2; topEdge.position.y = COVER_H; cover.add(topEdge);
+const COVER_Y = BASE_H; cover.position.y = COVER_Y;
 
-// ---------- bottle ----------
+// ================= the bottle =================
 const bottle = new THREE.Group(); box.add(bottle);
-const BW = .58, BH = .82, BD = .22, CH = .11; // width, height, depth, chamfer
-const shape = new THREE.Shape();
-shape.moveTo(-BW / 2 + CH, 0); shape.lineTo(BW / 2 - CH, 0); shape.lineTo(BW / 2, CH); shape.lineTo(BW / 2, BH - CH * 1.4);
-shape.lineTo(BW / 2 - CH * 1.4, BH); shape.lineTo(-BW / 2 + CH * 1.4, BH); shape.lineTo(-BW / 2, BH - CH * 1.4); shape.lineTo(-BW / 2, CH); shape.closePath();
-const bGeo = new THREE.ExtrudeGeometry(shape, { depth: BD, bevelEnabled: true, bevelThickness: .035, bevelSize: .025, bevelSegments: 4, curveSegments: 1 });
+const BW = .55, BH = .78, BD = .27, CH = .1;
+function octShape(w, h, ch) {
+  const s = new THREE.Shape();
+  s.moveTo(-w / 2 + ch, 0); s.lineTo(w / 2 - ch, 0); s.lineTo(w / 2, ch); s.lineTo(w / 2, h - ch * 1.3);
+  s.lineTo(w / 2 - ch * 1.3, h); s.lineTo(-w / 2 + ch * 1.3, h); s.lineTo(-w / 2, h - ch * 1.3); s.lineTo(-w / 2, ch); s.closePath();
+  return s;
+}
+const bGeo = new THREE.ExtrudeGeometry(octShape(BW, BH, CH), { depth: BD, bevelEnabled: true, bevelThickness: .03, bevelSize: .022, bevelSegments: 5, curveSegments: 1 });
 bGeo.translate(0, 0, -BD / 2);
-const bBody = new THREE.Mesh(bGeo, glass); bBody.castShadow = true; bottle.add(bBody);
-const label = new THREE.Mesh(new THREE.PlaneGeometry(.46, .63), new THREE.MeshStandardMaterial({ map: labelTex, transparent: true, metalness: .6, roughness: .35 }));
-label.position.set(0, BH / 2, BD / 2 + .036); bottle.add(label);
-const neck = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, .09, 32), glass); neck.position.y = BH + .045 + .02; bottle.add(neck);
-const collar = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .03, 32), silver); collar.position.y = BH + .1; bottle.add(collar);
-// spray pump (hidden under the cap until it opens)
-const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .05, 16), silver); stem.position.y = BH + .135; bottle.add(stem);
-const actuator = new THREE.Mesh(new THREE.CylinderGeometry(.05, .052, .07, 32), silver); actuator.position.y = BH + .19; bottle.add(actuator);
-const actTop = new THREE.Mesh(new THREE.SphereGeometry(.05, 32, 8, 0, Math.PI * 2, 0, Math.PI / 2), silver); actTop.scale.y = .3; actTop.position.y = BH + .225; bottle.add(actTop);
-const hole = new THREE.Mesh(new THREE.CircleGeometry(.009, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.set(0, BH + .195, .0525); bottle.add(hole);
-// cap
-const cap = new THREE.Mesh(new RoundedBoxGeometry(.36, .22, .26, 6, .035), matte); cap.castShadow = true; bottle.add(cap);
-const CAP_Y = BH + .22; cap.position.y = CAP_Y;
-const bevelBody = bBody; bevelBody.geometry.computeVertexNormals();
-const BOTTLE_IN_Y = .04;
-bottle.position.y = BOTTLE_IN_Y;
+const bBody = new THREE.Mesh(bGeo, frosted); bBody.castShadow = true; bottle.add(bBody);
+const liqGeo = new THREE.ExtrudeGeometry(octShape(BW - .08, BH * .82, CH * .8), { depth: BD - .07, bevelEnabled: false });
+liqGeo.translate(0, .045, -(BD - .07) / 2);
+const liquid = new THREE.Mesh(liqGeo, new THREE.MeshStandardMaterial({ color: 0xf6e2b8, transparent: true, opacity: .25, roughness: .2, depthWrite: false }));
+bottle.add(liquid);
+const foil = new THREE.MeshPhysicalMaterial({ map: labelTex, emissiveMap: labelTex, emissive: 0x8a6a3a, transparent: true, alphaTest: .15, metalness: .7, roughness: .3 });
+const label = new THREE.Mesh(new THREE.PlaneGeometry(.42, .575), foil); label.position.set(0, BH * .5, BD / 2 + .031); bottle.add(label);
+// champagne-metal collar (tall, smooth with fine ridges)
+const collarPts = [[.07, 0], [.088, .004], [.09, .02], [.09, .12], [.086, .135], [.06, .14]].map(([x, y]) => new THREE.Vector2(x, y));
+const collar = new THREE.Mesh(new THREE.LatheGeometry(collarPts, 64), champagne); collar.position.y = BH + .025; collar.castShadow = true; bottle.add(collar);
+const actuator = new THREE.Mesh(new THREE.CylinderGeometry(.045, .047, .06, 32), silver); actuator.position.y = BH + .195; bottle.add(actuator);
+const hole = new THREE.Mesh(new THREE.CircleGeometry(.008, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.set(0, BH + .2, .0475); bottle.add(hole);
+// octagonal crystal cap with chamfered top & bottom edges
+const capProfile = [[0, 0], [.1, 0], [.15, .045], [.155, .13], [.115, .19], [0, .19]].map(([x, y]) => new THREE.Vector2(x, y));
+const capGeo = new THREE.LatheGeometry(capProfile, 8, Math.PI / 8);
+const cap = new THREE.Mesh(capGeo, crystal); cap.castShadow = true; bottle.add(cap);
+const CAP_Y = BH + .165; cap.position.y = CAP_Y;
+const BOTTLE_IN_Y = .016; bottle.position.y = BOTTLE_IN_Y;
 
-// ---------- floating gold dust ----------
-const N = 350, pos = new Float32Array(N * 3), spd = new Float32Array(N);
+// ================= gold dust =================
+const N = 300, pos = new Float32Array(N * 3), spd = new Float32Array(N);
 for (let i = 0; i < N; i++) { pos[i * 3] = (Math.random() - .5) * 7; pos[i * 3 + 1] = Math.random() * 4; pos[i * 3 + 2] = (Math.random() - .5) * 7; spd[i] = .05 + Math.random() * .15; }
 const dustGeo = new THREE.BufferGeometry(); dustGeo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-const dotTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,220,150,1)'); g.addColorStop(1, 'rgba(255,200,100,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
-const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: .05, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
+const dotTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,210,140,1)'); g.addColorStop(1, 'rgba(255,170,90,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: .04, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(dust);
 
-// ---------- perfume mist ----------
-const M = 160, mPos = new Float32Array(M * 3), mVel = new Float32Array(M * 3), mAge = new Float32Array(M).fill(99);
+// ================= mist =================
+const M = 160, mPos = new Float32Array(M * 3).fill(-50), mVel = new Float32Array(M * 3), mAge = new Float32Array(M).fill(99);
 const mistGeo = new THREE.BufferGeometry(); mistGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
-const mistTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,245,225,.9)'); g.addColorStop(1, 'rgba(255,240,220,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
-const mistMat = new THREE.PointsMaterial({ size: .07, map: mistTex, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending });
-const mist = new THREE.Points(mistGeo, mistMat); mist.frustumCulled = false; scene.add(mist);
-let mistIdx = 0; const nozzleW = new THREE.Vector3(), nozzleDir = new THREE.Vector3();
+const mistTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,245,230,.9)'); g.addColorStop(1, 'rgba(255,240,220,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+const mist = new THREE.Points(mistGeo, new THREE.PointsMaterial({ size: .07, map: mistTex, transparent: true, opacity: .45, depthWrite: false, blending: THREE.AdditiveBlending }));
+mist.frustumCulled = false; scene.add(mist);
+let mistIdx = 0; const nozzleW = new THREE.Vector3(), nozzleDir = new THREE.Vector3(), q = new THREE.Quaternion();
 function emitMist(n) {
-  hole.getWorldPosition(nozzleW);
-  nozzleDir.set(0, 0, 1).applyQuaternion(bottle.getWorldQuaternion(new THREE.Quaternion()));
+  hole.getWorldPosition(nozzleW); nozzleDir.set(0, 0, 1).applyQuaternion(bottle.getWorldQuaternion(q));
   for (let k = 0; k < n; k++) {
-    const i = mistIdx++ % M;
+    const i = mistIdx++ % M, s = .5 + Math.random() * .6;
     mPos.set([nozzleW.x, nozzleW.y, nozzleW.z], i * 3);
-    const s = .5 + Math.random() * .6;
     mVel.set([nozzleDir.x * s + (Math.random() - .5) * .25, (Math.random() - .3) * .2, nozzleDir.z * s + (Math.random() - .5) * .25], i * 3);
     mAge[i] = 0;
   }
@@ -294,24 +327,21 @@ function updateMist(dt) {
   mistGeo.attributes.position.needsUpdate = true;
 }
 
-// ---------- scroll-driven story ----------
-// The hero section is tall; while it is pinned, scrolling moves `target` from 0 → 1.
+// ================= scroll-driven story =================
 const scrolly = document.getElementById('top');
 let progress = 0, target = 0;
 function readScroll() {
   const r = scrolly.getBoundingClientRect();
-  const total = scrolly.offsetHeight - innerHeight;
-  target = THREE.MathUtils.clamp(-r.top / total, 0, 1);
+  target = THREE.MathUtils.clamp(-r.top / (scrolly.offsetHeight - innerHeight), 0, 1);
 }
 addEventListener('scroll', readScroll, { passive: true }); readScroll();
-function scrollToProgress(p) { window.scrollTo({ top: scrolly.offsetTop + p * (scrolly.offsetHeight - innerHeight), behavior: 'smooth' }); }
+const scrollToProgress = p => window.scrollTo({ top: scrolly.offsetTop + p * (scrolly.offsetHeight - innerHeight), behavior: 'smooth' });
 const openBtn = document.getElementById('openBtn');
 openBtn.onclick = () => scrollToProgress(target < .95 ? 1 : 0);
-function toggle() { scrollToProgress(target < .5 ? .62 : 0); }
+const toggle = () => scrollToProgress(target < .5 ? .62 : 0);
 
-// captions that fade in/out with scroll
 const caps = [...document.querySelectorAll('.cap')].map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b }));
-const heroCopy = document.querySelector('.hero-copy'), hint = document.getElementById('hint');
+const heroCopy = document.querySelector('.hero-copy'), hint = document.getElementById('hint'), bar = document.getElementById('bar');
 function updateUI(p) {
   caps.forEach(c => {
     const o = THREE.MathUtils.clamp(Math.min((p - c.a) / .05, (c.b - p) / .05), 0, 1);
@@ -319,48 +349,40 @@ function updateUI(p) {
   });
   const h = THREE.MathUtils.clamp(1 - p / .08, 0, 1);
   heroCopy.style.opacity = h; heroCopy.style.pointerEvents = h > .3 ? 'auto' : 'none';
-  hint.style.opacity = h;
-  document.getElementById('bar').style.transform = `scaleX(${p})`;
-  openBtn.textContent = '↓ Scroll to Unbox';
+  hint.style.opacity = h; bar.style.transform = `scaleX(${p})`;
 }
 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const seg = (p, a, b) => ease(THREE.MathUtils.clamp((p - a) / (b - a), 0, 1));
 const lerp = THREE.MathUtils.lerp;
 
-// timeline over the whole scroll: box opens 0→.6, cap comes off .66→.86, spray after .9
 function applyAnimation(s) {
   const p = THREE.MathUtils.clamp(s / .6, 0, 1);
-  const c = seg(s, .66, .86);
-  cap.position.set(lerp(0, .32, seg(s, .74, .86)), CAP_Y + Math.sin(Math.min(c * 1.4, 1) * Math.PI / 2) * .3 - seg(s, .78, .86) * .12, 0);
-  cap.rotation.z = -c * .45; cap.rotation.y = c * .6;
-  if (s > .99) { /* settled */ }
-  applyBox(p);
-}
-function applyBox(p) {
-  // 1) lid lifts straight up, 2) swings to the right and rests on the pedestal
-  const up = seg(p, 0, .35), away = seg(p, .3, .65);
-  lid.position.set(lerp(0, 1.05, away), lerp(LID_BASE_Y, LID_BASE_Y + .9, up) * (1 - away) + .0 * away, lerp(0, .15, away));
-  lid.rotation.z = Math.sin(away * Math.PI) * -.5;
-  // 3) bottle rises out of the box, 4) glides to the front-left and lands
-  const rise = seg(p, .45, .75), land = seg(p, .72, 1);
-  bottle.position.set(lerp(0, -.75, land), lerp(BOTTLE_IN_Y, 1.6, rise) * (1 - land) + .0 * land + Math.sin(land * Math.PI) * .3, lerp(0, .55, land));
+  // 1) cover slides straight up, clearing the bottle; 2) is laid on its side to the right
+  const up = seg(p, 0, .38), away = seg(p, .34, .66);
+  cover.position.set(lerp(0, .75, away), lerp(COVER_Y, COVER_Y + 1.25, up) * (1 - away) + R * away + Math.sin(away * Math.PI) * .35, lerp(0, .25, away));
+  cover.rotation.z = -away * Math.PI / 2;
+  cover.rotation.y = -away * .5;
+  // 3) bottle lifts out of the base, 4) lands front-left
+  const rise = seg(p, .55, .8), land = seg(p, .76, 1);
+  bottle.position.set(lerp(0, -.75, land), lerp(BOTTLE_IN_Y, 1.0, rise) * (1 - land) + Math.sin(land * Math.PI) * .25, lerp(0, .55, land));
   bottle.rotation.y = rise * Math.PI * 2 * (1 - land) + land * .35;
+  // 5) crystal cap lifts off and is set down beside the bottle
+  const c = seg(s, .66, .8), down = seg(s, .76, .88);
+  cap.position.set(lerp(0, .4, down), CAP_Y + c * .28 - down * (CAP_Y + .28), lerp(0, .05, down));
 }
 
-// ---------- click on box ----------
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let downAt = null;
 renderer.domElement.addEventListener('pointerdown', e => downAt = [e.clientX, e.clientY]);
 renderer.domElement.addEventListener('pointerup', e => {
-  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return; // was a drag
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   const r = renderer.domElement.getBoundingClientRect();
   mouse.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(mouse, camera);
   if (ray.intersectObject(box, true).length) toggle();
 });
 
-// ---------- resize (keep product to the right of the text on desktop) ----------
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
   renderer.setSize(w, h);
@@ -372,23 +394,22 @@ function resize() {
 }
 addEventListener('resize', resize); resize();
 
-// ---------- loop ----------
+// ================= loop =================
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3(), baseDist = camera.position.distanceTo(controls.target);
-let first = true, mistTimer = 1.8;
+let first = true, mistTimer = 1.8, pinned = null;
+window.__setP = v => { pinned = v; }; // testing helper
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  progress = lerp(progress, target, 1 - Math.exp(-dt * 5)); // smooth follow of scroll
+  progress = pinned ?? lerp(progress, target, 1 - Math.exp(-dt * 5));
   applyAnimation(progress);
   updateUI(progress);
-  // camera glides in toward the bottle as the cap comes off
   const zoom = seg(progress, .6, .9);
   bottle.getWorldPosition(tmp);
-  controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .55, zoom), lerp(0, tmp.z, zoom));
-  const dist = lerp(baseDist, baseDist * .5, zoom);
-  camera.position.sub(controls.target).setLength(dist).add(controls.target);
+  controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .48, zoom), lerp(0, tmp.z, zoom));
+  camera.position.sub(controls.target).setLength(lerp(baseDist, baseDist * .62, zoom)).add(controls.target);
   controls.autoRotate = progress < .02;
-  if (progress > .9) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } } // a spritz every couple of seconds
+  if (progress > .9) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } }
   updateMist(dt);
   const a = dustGeo.attributes.position.array;
   for (let i = 0; i < N; i++) { a[i * 3 + 1] += spd[i] * dt; if (a[i * 3 + 1] > 4) a[i * 3 + 1] = 0; }
