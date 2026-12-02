@@ -6,16 +6,57 @@ import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 const LOW = matchMedia('(max-width: 800px)').matches || (navigator.hardwareConcurrency || 8) <= 4;
 
 /* ================= PRODUCT SETTINGS (edit here) ================= */
-const PRODUCT = {
-  name: 'AURA Love Spell Perfume (50ml)',
-  variant: 'LOVE SPELL',
-  price: 3499,
-  whatsapp: '923070058110',   // international format, no + or spaces
-  phoneOnBox: '03070055110',  // as printed on the box
+const PRODUCTS = {
+  loveSpell: {
+    name: 'AURA Love Spell Perfume (50ml)',
+    variant: 'LOVE SPELL',
+    price: 3499,
+    whatsapp: '923070058110',
+    phoneOnBox: '03070055110',
+    volume: '50ML',
+    packageColor: '#3e1316',
+    packageDark: '#2c0d10',
+    bottleColor: 0xfff0f4,
+    liquidColor: 0xf6e2b8,
+    glass: 'frosted',
+    cap: 'crystal',
+    sceneColors: ['#3a1418', '#1a080b', '#070405'],
+  },
+  legacy: {
+    name: 'AURA Legacy Perfume',
+    variant: 'LEGACY',
+    price: 3499,
+    whatsapp: '923070058110',
+    phoneOnBox: '03070055110',
+    volume: '60ML',
+    packageColor: '#071a36',
+    packageDark: '#041022',
+    bottleColor: 0x10131a,
+    liquidColor: 0x4c3019,
+    glass: 'dark',
+    cap: 'black',
+    sceneColors: ['#102441', '#081325', '#04070d'],
+  },
+  oudRoyale: {
+    name: 'AURA Oud Royale Perfume (50ml)',
+    variant: 'OUD ROYALE',
+    price: 3499,
+    whatsapp: '923070058110',
+    phoneOnBox: '03070055110',
+    volume: '50ML',
+    packageColor: '#101011',
+    packageDark: '#080809',
+    bottleColor: 0x09090b,
+    liquidColor: 0x40200c,
+    glass: 'dark',
+    cap: 'black',
+    sceneColors: ['#302015', '#140d0a', '#050505'],
+  },
 };
+const PRODUCT = PRODUCTS[document.body.dataset.product || 'loveSpell'];
 /* =============================================================== */
 
-const MAROON = '#3e1316', MAROON_D = '#2c0d10';
+const MAROON = PRODUCT.packageColor;
 const FOIL = ['#ffe27a', '#f7b733', '#ee7a1f', '#d9481a']; // printed gold → orange bands
 const GOLDTXT = ['#ffe9a0', '#f3c24a', '#d9902a'];
 
@@ -147,13 +188,13 @@ const baseTex = canvasTex(2048, 240, (ctx, w, h) => {
   ctx.save(); ctx.strokeStyle = '#f3c24a'; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(w / 2 - 170, 152); ctx.lineTo(w / 2 - 110, 152); ctx.moveTo(w / 2 + 110, 152); ctx.lineTo(w / 2 + 170, 152); ctx.stroke(); ctx.restore();
   text(ctx, 'PERFUME', w / 2, 152, '600 26px Inter', '#f3c24a', 8);
   text(ctx, 'MADE IN PAKISTAN', w * .75, 120, '600 24px Inter', '#f3c24a', 3);
-  text(ctx, '50ML', w * .25, 120, '600 24px Inter', '#f3c24a', 3);
+  text(ctx, PRODUCT.volume, w * .25, 120, '600 24px Inter', '#f3c24a', 3);
 });
 const topTex = canvasTex(1024, 1024, (ctx, w, h) => {
   paper(ctx, w, h);
   ctx.strokeStyle = vgrad(ctx, 0, h, FOIL); ctx.lineWidth = 22; ctx.beginPath(); ctx.arc(w / 2, h / 2, w / 2 - 11, 0, 7); ctx.stroke();
 });
-const plainTex = canvasTex(512, 256, (ctx, w, h) => paper(ctx, w, h, '#3a1316'));
+const plainTex = canvasTex(512, 256, (ctx, w, h) => paper(ctx, w, h, PRODUCT.packageDark));
 const labelTex = canvasTex(1024, 1400, (ctx, w, h) => {
   const cx = w / 2;
   ctx.save(); ctx.strokeStyle = vgrad(ctx, 150, 530, ['#f5d27a', '#c99a3a']); ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(cx, 340, 190, 0, 7); ctx.stroke(); ctx.restore();
@@ -168,7 +209,7 @@ const labelTex = canvasTex(1024, 1400, (ctx, w, h) => {
   text(ctx, 'Where Elegance Lingers', cx, 900, 'italic 600 52px "Cormorant Garamond"', '#c8963a');
   divider(ctx, cx, 950, 200, '#c8963a');
   text(ctx, PRODUCT.variant, cx, 1130, '500 84px Cinzel', vgrad(ctx, 1090, 1170, ['#e9c070', '#b8862c']), 4);
-  text(ctx, '50 ML', cx, 1220, '500 36px Cinzel', '#c8963a', 6);
+  text(ctx, PRODUCT.volume.replace('ML', ' ML'), cx, 1220, '500 36px Cinzel', '#c8963a', 6);
 });
 
 // ================= renderer / scene =================
@@ -186,7 +227,7 @@ const scene = new THREE.Scene();
 // background lives in the scene so the frosted glass can see it through transmission
 scene.background = canvasTex(512, 512, (ctx, w, h) => {
   const g = ctx.createRadialGradient(w * .62, h * .42, 10, w * .62, h * .42, w * .8);
-  g.addColorStop(0, '#3a1418'); g.addColorStop(.45, '#1a080b'); g.addColorStop(1, '#070405');
+  g.addColorStop(0, PRODUCT.sceneColors[0]); g.addColorStop(.45, PRODUCT.sceneColors[1]); g.addColorStop(1, PRODUCT.sceneColors[2]);
   ctx.fillStyle = g; ctx.fillRect(0, 0, w, h);
 });
 
@@ -215,7 +256,7 @@ const controls = new OrbitControls(camera, renderer.domElement);
 controls.enableDamping = true; controls.enablePan = false; controls.enableZoom = false;
 controls.maxPolarAngle = Math.PI * .49;
 controls.target.set(0, .75, 0);
-controls.autoRotate = true; controls.autoRotateSpeed = .6;
+controls.autoRotate = false; // revolving turned off
 
 scene.add(new THREE.HemisphereLight(0xffeedd, 0x1a0805, .5));
 const key = new THREE.DirectionalLight(0xfff1de, 2.4);
@@ -262,13 +303,20 @@ const paperMat = (map, side = THREE.FrontSide) => {
 // A faint micro-pitting normal texture breaks up reflections the way real etched glass does.
 const etch = canvasTex(256, 256, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 128 + (Math.random() - .5) * 40; d.data[i + 1] = 128 + (Math.random() - .5) * 40; d.data[i + 2] = 255; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); }, false);
 etch.wrapS = etch.wrapT = THREE.RepeatWrapping; etch.repeat.set(8, 8);
-const frosted = new THREE.MeshPhysicalMaterial({
-  color: 0xfff0f4, emissive: 0x221a1e, roughness: .36, transmission: .97, thickness: .45, ior: 1.5,
-  attenuationColor: 0xf6dce6, attenuationDistance: 2, specularIntensity: 1, envMapIntensity: 1.5,
-  normalMap: etch, normalScale: new THREE.Vector2(.12, .12),
-  clearcoat: .15, clearcoatRoughness: .5,
-});
+const frosted = PRODUCT.glass === 'frosted'
+  ? new THREE.MeshPhysicalMaterial({
+    color: PRODUCT.bottleColor, emissive: 0x221a1e, roughness: .36, transmission: .97, thickness: .45, ior: 1.5,
+    attenuationColor: PRODUCT.bottleColor, attenuationDistance: 2, specularIntensity: 1, envMapIntensity: 1.5,
+    normalMap: etch, normalScale: new THREE.Vector2(.12, .12),
+    clearcoat: .15, clearcoatRoughness: .5,
+  })
+  : new THREE.MeshPhysicalMaterial({
+    color: PRODUCT.bottleColor, roughness: .19, metalness: .22, transmission: .08, thickness: .35, ior: 1.5,
+    attenuationColor: PRODUCT.bottleColor, attenuationDistance: 1.5, specularIntensity: 1, envMapIntensity: 2,
+    clearcoat: 1, clearcoatRoughness: .12,
+  });
 const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transmission: 1, thickness: .15, ior: 1.55, dispersion: 3, specularIntensity: 1, emissive: 0x1c1c22, clearcoat: 1, envMapIntensity: 3, flatShading: true });
+const blackCap = new THREE.MeshPhysicalMaterial({ color: 0x111216, roughness: .22, metalness: .2, clearcoat: 1, clearcoatRoughness: .14, envMapIntensity: 1.8 });
 // brushed champagne metal collar: anisotropic highlights stretch around it like real spun metal
 const champagne = new THREE.MeshPhysicalMaterial({ color: 0xf1c97a, metalness: 1, roughness: .14, anisotropy: .5, anisotropyRotation: Math.PI / 2, envMapIntensity: 1.4 });
 const goldMetal = new THREE.MeshStandardMaterial({ color: 0xe4c27a, metalness: 1, roughness: .16 });
@@ -329,7 +377,7 @@ bGeo.translate(0, 0, -BD / 2);
 const bBody = new THREE.Mesh(bGeo, frosted); bBody.castShadow = true; bottle.add(bBody);
 const liqGeo = new THREE.ExtrudeGeometry(octShape(BW - .08, BH * .82, CH * .8), { depth: BD - .07, bevelEnabled: false });
 liqGeo.translate(0, .045, -(BD - .07) / 2);
-const liquid = new THREE.Mesh(liqGeo, new THREE.MeshStandardMaterial({ color: 0xf6e2b8, transparent: true, opacity: .25, roughness: .2, depthWrite: false }));
+const liquid = new THREE.Mesh(liqGeo, new THREE.MeshStandardMaterial({ color: PRODUCT.liquidColor, transparent: true, opacity: .25, roughness: .2, depthWrite: false }));
 bottle.add(liquid);
 // hot-stamped gold foil: mirror-like metal that catches the studio lights as the bottle turns
 const foil = new THREE.MeshPhysicalMaterial({ map: labelTex, emissiveMap: labelTex, emissive: 0x5a4024, transparent: true, alphaTest: .15, metalness: 1, roughness: .2, envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -2 });
@@ -347,8 +395,9 @@ const actuator = new THREE.Mesh(new THREE.CylinderGeometry(.045, .047, .06, 32),
 const hole = new THREE.Mesh(new THREE.CircleGeometry(.008, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.set(0, BH + .2, .0475); bottle.add(hole);
 // octagonal crystal cap with chamfered top & bottom edges
 const capProfile = [[0, 0], [.1, 0], [.15, .045], [.155, .13], [.115, .19], [0, .19]].map(([x, y]) => new THREE.Vector2(x, y));
-const capGeo = new THREE.LatheGeometry(capProfile, 8, Math.PI / 8);
-const cap = new THREE.Mesh(capGeo, crystal); cap.castShadow = true; bottle.add(cap);
+const capGeo = PRODUCT.cap === 'black' ? new THREE.BoxGeometry(.31, .19, .31) : new THREE.LatheGeometry(capProfile, 8, Math.PI / 8);
+if (PRODUCT.cap === 'black') capGeo.translate(0, .095, 0);
+const cap = new THREE.Mesh(capGeo, PRODUCT.cap === 'black' ? blackCap : crystal); cap.castShadow = true; bottle.add(cap);
 const CAP_Y = BH + .165; cap.position.y = CAP_Y;
 const BOTTLE_IN_Y = .016; bottle.position.y = BOTTLE_IN_Y;
 
@@ -495,7 +544,7 @@ renderer.setAnimationLoop(() => {
   bottle.getWorldPosition(tmp);
   controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .48, zoom), lerp(0, tmp.z, zoom));
   camera.position.sub(controls.target).setLength(lerp(baseDist, baseDist * .62, zoom)).add(controls.target);
-  controls.autoRotate = progress < .02;
+  // auto-rotate disabled
   if (progress > .84) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } }
   updateMist(dt);
   const a = dustGeo.attributes.position.array;

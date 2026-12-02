@@ -3,17 +3,25 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>AURA by Ayaan — Love Spell Perfume</title>
-<meta name="description" content="AURA Love Spell — Where Elegance Lingers. Luxury perfume, 50ml. Explore it in 3D." />
+<title>AURA by Ayaan — Luxury Perfumes</title>
+<meta name="description" content="Discover AURA by Ayaan fragrances: Love Spell, Legacy and Oud Royale. Made in Pakistan." />
 <link rel="preconnect" href="https://fonts.googleapis.com" />
 <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
 <link rel="stylesheet" href="style.css" />
 </head>
-<body>
+<body data-product="loveSpell">
   <header class="nav">
     <a class="brand" href="#top" aria-label="AURA home"><svg class="mono" viewBox="0 0 64 64" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe9a0"/><stop offset=".55" stop-color="#f3c24a"/><stop offset="1" stop-color="#d9902a"/></linearGradient><linearGradient id="lr" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd85a"/><stop offset=".6" stop-color="#f7a531"/><stop offset="1" stop-color="#e8582a"/></linearGradient></defs><circle cx="32" cy="32" r="29" fill="none" stroke="url(#lr)" stroke-width="2"/><text x="32" y="33" text-anchor="middle" dominant-baseline="central" font-family="Cinzel, serif" font-weight="500" font-size="38" fill="url(#lg)">A</text><path d="M6 27 C16 30 22 37 31 34 S44 26 58 36" fill="none" stroke="#ffcf6a" stroke-width="1.6" stroke-linecap="round" opacity=".85"/></svg><span class="word">AURA</span></a>
     <nav>
       <a href="#story">Story</a>
+      <details class="nav-products">
+        <summary>Products</summary>
+        <div class="product-menu">
+          <a href="#top">Love Spell <span>For her</span></a>
+          <a href="legacy.html">Legacy <span>For him</span></a>
+          <a href="oud-royale.html">Oud Royale <span>For him</span></a>
+        </div>
+      </details>
       <a href="#notes">Notes</a>
       <a href="#buy" class="nav-cta">Buy · Rs 3,499</a>
     </nav>
@@ -51,7 +59,7 @@
     <!-- final reveal: red scene with the product poster, price & order -->
     <div class="reveal" id="reveal">
       <div class="reveal-in">
-        <div class="reveal-img"><img src="photos/poster.webp" alt="AURA Love Spell perfume with its box, rose and jasmine" /></div>
+        <div class="reveal-img"><img src="photos/love-spell-mist.jpg" alt="AURA Love Spell frosted bottle uncapped, spraying a fine mist" /></div>
         <div class="reveal-copy">
           <p class="eyebrow">AURA · Perfume</p>
           <h2>Love Spell</h2>
@@ -82,6 +90,32 @@
   </div>
   </section>
 
+  <section class="catalog" id="products">
+    <div class="wrap">
+      <p class="eyebrow">The AURA Collection</p>
+      <h2>Find your signature.</h2>
+      <img class="collection-hero" src="photos/collection-hero.jpg" alt="The AURA collection: Love Spell, Legacy and Oud Royale with their gift boxes" />
+      <div class="catalog-grid">
+        <a class="catalog-card" href="legacy.html">
+          <img src="photos/legacy-box.jpg" alt="AURA Legacy navy gift box and black bottle on blue velvet" />
+          <span class="catalog-audience">For him</span>
+          <h3>Legacy</h3>
+          <p>A bold, sophisticated fragrance with bright citrus and warm woods.</p>
+          <span class="catalog-price">Rs 3,499</span>
+          <span class="catalog-link">Explore Legacy <span aria-hidden="true">→</span></span>
+        </a>
+        <a class="catalog-card" href="oud-royale.html">
+          <img src="photos/oud-royale-box.jpg" alt="AURA Oud Royale black-and-gold box and bottle with incense and oud wood" />
+          <span class="catalog-audience">For him</span>
+          <h3>Oud Royale</h3>
+          <p>A distinctive AURA fragrance presented in a rich black-and-gold style.</p>
+          <span class="catalog-price">Rs 3,499</span>
+          <span class="catalog-link">Explore Oud Royale <span aria-hidden="true">→</span></span>
+        </a>
+      </div>
+    </div>
+  </section>
+
   <section class="story" id="story">
     <div class="wrap">
       <p class="eyebrow">The Aura</p>
@@ -110,7 +144,7 @@
   <section class="buy" id="buy">
     <div class="wrap buy-grid">
       <div class="product-pic">
-        <img src="photos/buy.webp" alt="AURA Love Spell perfume with its box, roses and jasmine" onerror="this.parentElement.style.display='none'" />
+        <img src="photos/love-spell-box.jpg" alt="AURA Love Spell maroon gift box and frosted bottle with roses and jasmine" onerror="this.parentElement.style.display='none'" />
       </div>
       <div class="buy-card">
         <p class="eyebrow">AURA · Love Spell</p>

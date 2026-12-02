@@ -1,3 +1,6 @@
 .vercel
 node_modules
 .claude/settings.local.json
+
+# raw AI downloads (site uses the .jpg copies)
+photos/hf_*.png
