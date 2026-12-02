@@ -406,7 +406,7 @@ let viewShift = -.17, appliedShift = null;
 function updateUI(p) {
   caps.forEach(c => {
     const o = THREE.MathUtils.clamp(Math.min((p - c.a) / .05, (c.b - p) / .05), 0, 1);
-    c.el.style.opacity = o; c.el.style.transform = `translateY(${(1 - o) * 20}px)`;
+    c.el.style.opacity = o; c.el.style.setProperty("--dy", ((1 - o) * 20) + "px"); c.el.style.visibility = o > .001 ? "visible" : "hidden";
   });
   const h = THREE.MathUtils.clamp(1 - p / .08, 0, 1);
   heroCopy.style.opacity = h; heroCopy.style.pointerEvents = h > .3 ? 'auto' : 'none';
@@ -416,7 +416,7 @@ function updateUI(p) {
   reveal.style.opacity = r; reveal.style.visibility = r > .01 ? 'visible' : 'hidden';
   reveal.querySelector('.reveal-in').style.transform = `translateY(${(1 - r) * 40}px) scale(${.97 + r * .03})`;
   // on desktop, slide the product away from whichever side the info panel is on
-  const side = seg(p, .27, .35) - seg(p, .57, .65);
+  const side = seg(p, .3, .42) - seg(p, .57, .65);
   viewShift = -.17 + .32 * side;
 }
 
@@ -426,18 +426,22 @@ const lerp = THREE.MathUtils.lerp;
 
 function applyAnimation(s) {
   const p = THREE.MathUtils.clamp(s / .6, 0, 1);
-  // 1) cover slides straight up, clearing the bottle; 2) is laid on its side to the right
-  const up = seg(p, 0, .38), away = seg(p, .34, .66);
-  cover.position.set(lerp(0, .75, away), lerp(COVER_Y, COVER_Y + 1.25, up) * (1 - away) + R * away + Math.sin(away * Math.PI) * .35, lerp(0, .25, away));
-  cover.rotation.z = -away * Math.PI / 2;
-  cover.rotation.y = -away * .5;
-  // 3) bottle lifts out of the base, 4) lands front-left
-  const rise = seg(p, .55, .8), land = seg(p, .76, 1);
-  bottle.position.set(lerp(0, -.75, land), lerp(BOTTLE_IN_Y, 1.0, rise) * (1 - land) + Math.sin(land * Math.PI) * .25, lerp(0, .55, land));
-  bottle.rotation.y = rise * Math.PI * 2 * (1 - land) + land * .35;
-  // 5) crystal cap lifts off and is set down beside the bottle
-  const c = seg(s, .66, .8), down = seg(s, .76, .88);
-  cap.position.set(lerp(0, .4, down), CAP_Y + c * .28 - down * (CAP_Y + .28), lerp(0, .05, down));
+  // 1) cover lifts straight up until it is well clear of the bottle
+  const up = seg(p, 0, .3);
+  // 2) glides to the right while still high, 3) lowers & tips onto its side on the stand
+  const slide = seg(p, .26, .48), lay = seg(p, .44, .7), away = lay;
+  const HIGH = COVER_Y + 1.02; // just enough to clear the bottle cap, stays in frame
+  cover.position.set(lerp(0, .78, slide), lerp(lerp(COVER_Y, HIGH, up), R, lay), lerp(0, .25, slide));
+  cover.rotation.set(0, -lay * .5, -lay * Math.PI / 2);
+  // 4) bottle rises out of the base (one gentle full turn), 5) floats to the front-left and lands
+  const rise = seg(p, .6, .84), land = seg(p, .8, 1);
+  bottle.position.set(lerp(0, -.75, land), lerp(BOTTLE_IN_Y, 1.0, rise) * (1 - land) + BOTTLE_IN_Y * land + Math.sin(land * Math.PI) * .2, lerp(0, .55, land));
+  bottle.rotation.y = rise * Math.PI * 2 + land * .35;   // keeps turning the same way (no snap-back)
+  // 6) crystal cap: lifts up → moves sideways clear of the collar → lowers onto the stand
+  const lift = seg(s, .64, .71), side = seg(s, .7, .77), drop = seg(s, .76, .85);
+  const capTop = CAP_Y + .26, capRest = -BOTTLE_IN_Y;
+  cap.position.set(lerp(0, .42, side), lerp(lerp(CAP_Y, capTop, lift), capRest, drop), lerp(0, .06, side));
+  cap.rotation.z = -Math.sin(side * Math.PI) * .25;
   // contact shadows follow whatever is touching the stand
   boxShadow.scale.setScalar(lerp(1, .8, up));
   bottleShadow.position.set(bottle.position.x, .003, bottle.position.z); bottleShadow.rotation.z = bottle.rotation.y;
@@ -468,7 +472,9 @@ function resize() {
   camera.fov = w > 800 ? 32 : 58;
   camera.updateProjectionMatrix();
 }
-addEventListener('resize', resize); resize();
+let lastSize = '';
+addEventListener('resize', () => { readScroll(); const k = stage.clientWidth + 'x' + stage.clientHeight; if (k !== lastSize) { lastSize = k; resize(); } });
+resize();
 
 // ================= loop =================
 const clock = new THREE.Clock();
@@ -478,7 +484,7 @@ window.__setP = v => { pinned = v; }; // testing helper
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
   if (!first && (scrolly.getBoundingClientRect().bottom < 0 || target > .97 && progress > .97)) return; // 3D hidden (scrolled past, or covered by the reveal) → skip rendering
-  progress = pinned ?? lerp(progress, target, 1 - Math.exp(-dt * 5));
+  progress = pinned ?? lerp(progress, target, 1 - Math.exp(-dt * 6));
   applyAnimation(progress);
   updateUI(progress);
   if (stage.clientWidth > 800 && Math.abs(viewShift - (appliedShift ?? 99)) > .0005) {
@@ -490,7 +496,7 @@ renderer.setAnimationLoop(() => {
   controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .48, zoom), lerp(0, tmp.z, zoom));
   camera.position.sub(controls.target).setLength(lerp(baseDist, baseDist * .62, zoom)).add(controls.target);
   controls.autoRotate = progress < .02;
-  if (progress > .9) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } }
+  if (progress > .84) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } }
   updateMist(dt);
   const a = dustGeo.attributes.position.array;
   for (let i = 0; i < N; i++) { a[i * 3 + 1] += spd[i] * dt; if (a[i * 3 + 1] > 4) a[i * 3 + 1] = 0; }
