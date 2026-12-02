@@ -17,7 +17,8 @@ a{color:inherit;text-decoration:none}
 .nav .nav-cta{border:1px solid var(--gold);color:var(--gold2)!important;padding:8px 16px;border-radius:30px}
 
 /* hero */
-.hero{position:relative;height:100vh;min-height:620px;background:radial-gradient(ellipse at 65% 45%,#17264f 0%,#0a1027 40%,var(--ink) 75%);overflow:hidden}
+.scrolly{height:500vh;position:relative}
+.hero{position:sticky;top:0;height:100vh;min-height:620px;background:radial-gradient(ellipse at 65% 45%,#17264f 0%,#0a1027 40%,var(--ink) 75%);overflow:hidden}
 #stage{position:absolute;inset:0}
 #stage canvas{display:block;cursor:grab}
 #stage canvas:active{cursor:grabbing}
@@ -88,4 +89,17 @@ footer .small{max-width:520px}
   .tier{flex-direction:column;gap:6px;margin:0!important;padding:16px}
   section .wrap{padding:80px 16px}
   .buy-card{padding:26px}
+}
+
+/* scroll story */
+.bar{position:absolute;top:0;left:0;right:0;height:2px;z-index:25;background:#ffffff10}
+.bar i{display:block;height:100%;background:linear-gradient(90deg,var(--gold),var(--gold2));transform-origin:left;transform:scaleX(0)}
+.caps{position:absolute;inset:0;pointer-events:none;z-index:6}
+.cap{position:absolute;left:6vw;top:50%;margin-top:-80px;max-width:360px;opacity:0;transition:none}
+.cap h3{font-family:Cinzel,serif;font-weight:400;font-size:clamp(28px,3.4vw,44px);color:var(--gold2);margin-bottom:10px}
+.cap p:not(.eyebrow){font-family:"Cormorant Garamond",serif;font-size:22px;color:var(--text)}
+.cap .btn{pointer-events:auto;margin-top:18px}
+@media (max-width:800px){
+  .cap{left:16px;right:16px;top:auto;bottom:70px;margin:0;max-width:none;text-align:center}
+  .cap p:not(.eyebrow){font-size:19px}
 }

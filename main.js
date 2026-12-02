@@ -145,7 +145,21 @@ stage.appendChild(renderer.domElement);
 
 const scene = new THREE.Scene();
 const pmrem = new THREE.PMREMGenerator(renderer);
-scene.environment = pmrem.fromScene(new RoomEnvironment(renderer), 0.04).texture;
+// Photo-studio environment: dark room + bright softbox strips → realistic glossy streaks on glass & gold
+function studioEnv() {
+  const env = new RoomEnvironment(renderer);
+  env.children.forEach(c => { if (c.material && c.material.color) c.material.color.multiplyScalar(.35); });
+  const strip = (w, h, x, y, z, ry, col, k) => {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: new THREE.Color(col).multiplyScalar(k), side: THREE.DoubleSide }));
+    m.position.set(x, y, z); m.rotation.y = ry; env.add(m);
+  };
+  strip(1.2, 9, -6, 3, 2, Math.PI / 2, 0xffffff, 9);   // tall left softbox
+  strip(1.2, 9, 6, 3, 2, -Math.PI / 2, 0xffe2b0, 7);   // warm right softbox
+  strip(10, 1, 0, 9, 0, 0, 0xffffff, 5); env.children.at(-1).rotation.x = Math.PI / 2; // overhead
+  strip(4, 3, 0, 3, 8, Math.PI, 0xffffff, 3);           // front fill
+  return pmrem.fromScene(env, 0.03).texture;
+}
+scene.environment = studioEnv();
 
 const camera = new THREE.PerspectiveCamera(32, 1, 0.1, 100);
 camera.position.set(2.2, 2.0, 5.6);
@@ -165,16 +179,20 @@ key.position.set(3, 5, 4); key.castShadow = true;
 key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = key.shadow.camera.bottom = -3; key.shadow.camera.right = key.shadow.camera.top = 3;
 key.shadow.radius = 6; key.shadow.bias = -0.0005;
 scene.add(key);
-const rim = new THREE.PointLight(0xffb44d, 18, 10); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
+const rim = new THREE.PointLight(0xffb44d, 9, 10); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
 const rim2 = new THREE.PointLight(0x4d6bff, 10, 10); rim2.position.set(3, 1, -3); scene.add(rim2);
 
 // materials
 const gold = new THREE.MeshStandardMaterial({ color: 0xd9ab55, metalness: 1, roughness: .22 });
 const navyMat = new THREE.MeshPhysicalMaterial({ map: boxTex, roughness: .55, clearcoat: .3, clearcoatRoughness: .5 });
 const velvet = new THREE.MeshStandardMaterial({ color: 0x050507, roughness: 1, side: THREE.BackSide });
-const glass = new THREE.MeshPhysicalMaterial({ color: 0x030303, metalness: 0, roughness: .06, clearcoat: 1, clearcoatRoughness: .03, envMapIntensity: .55 });
-const matte = new THREE.MeshStandardMaterial({ color: 0x0b0b0c, roughness: .75, metalness: .2 });
-const silver = new THREE.MeshStandardMaterial({ color: 0x999999, metalness: 1, roughness: .3 });
+const glass = new THREE.MeshPhysicalMaterial({ color: 0x020203, metalness: 0, roughness: .03, clearcoat: 1, clearcoatRoughness: .02, ior: 1.5, specularIntensity: 1, envMapIntensity: 1.1 });
+// matte cap with fine grain bump for a soft-touch feel
+const grainTex = canvasTex(256, 256, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = 110 + Math.random() * 40; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); });
+grainTex.colorSpace = THREE.NoColorSpace; grainTex.wrapS = grainTex.wrapT = THREE.RepeatWrapping; grainTex.repeat.set(3, 3);
+const matte = new THREE.MeshPhysicalMaterial({ color: 0x0c0c0e, roughness: .62, metalness: .1, bumpMap: grainTex, bumpScale: .4, sheen: .4, sheenColor: 0x333344 });
+const silver = new THREE.MeshStandardMaterial({ color: 0xc8c8cc, metalness: 1, roughness: .18 });
+gold.roughness = .18;
 
 // ---------- pedestal (dark marble) ----------
 const marbleTex = canvasTex(1024, 1024, (ctx, w, h) => {
@@ -185,7 +203,7 @@ const marbleTex = canvasTex(1024, 1024, (ctx, w, h) => {
     ctx.strokeStyle = Math.random() < .25 ? 'rgba(200,150,80,.35)' : 'rgba(255,255,255,.06)'; ctx.lineWidth = Math.random() * 2.5; ctx.stroke();
   }
 });
-const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .18, 96), new THREE.MeshPhysicalMaterial({ map: marbleTex, roughness: .35, clearcoat: 1, envMapIntensity: .35 }));
+const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .18, 96), new THREE.MeshPhysicalMaterial({ map: marbleTex, roughness: .45, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .15 }));
 pedestal.position.y = -.09; pedestal.receiveShadow = true; scene.add(pedestal);
 const pedRing = new THREE.Mesh(new THREE.TorusGeometry(2.1, .012, 8, 160), gold); pedRing.rotation.x = Math.PI / 2; scene.add(pedRing);
 
@@ -228,7 +246,15 @@ const label = new THREE.Mesh(new THREE.PlaneGeometry(.46, .63), new THREE.MeshSt
 label.position.set(0, BH / 2, BD / 2 + .036); bottle.add(label);
 const neck = new THREE.Mesh(new THREE.CylinderGeometry(.07, .08, .09, 32), glass); neck.position.y = BH + .045 + .02; bottle.add(neck);
 const collar = new THREE.Mesh(new THREE.CylinderGeometry(.085, .085, .03, 32), silver); collar.position.y = BH + .1; bottle.add(collar);
-const cap = new THREE.Mesh(new RoundedBoxGeometry(.36, .2, .26, 4, .03), matte); cap.position.y = BH + .21; cap.castShadow = true; bottle.add(cap);
+// spray pump (hidden under the cap until it opens)
+const stem = new THREE.Mesh(new THREE.CylinderGeometry(.018, .018, .05, 16), silver); stem.position.y = BH + .135; bottle.add(stem);
+const actuator = new THREE.Mesh(new THREE.CylinderGeometry(.05, .052, .07, 32), silver); actuator.position.y = BH + .19; bottle.add(actuator);
+const actTop = new THREE.Mesh(new THREE.SphereGeometry(.05, 32, 8, 0, Math.PI * 2, 0, Math.PI / 2), silver); actTop.scale.y = .3; actTop.position.y = BH + .225; bottle.add(actTop);
+const hole = new THREE.Mesh(new THREE.CircleGeometry(.009, 16), new THREE.MeshBasicMaterial({ color: 0x000000 })); hole.position.set(0, BH + .195, .0525); bottle.add(hole);
+// cap
+const cap = new THREE.Mesh(new RoundedBoxGeometry(.36, .22, .26, 6, .035), matte); cap.castShadow = true; bottle.add(cap);
+const CAP_Y = BH + .22; cap.position.y = CAP_Y;
+const bevelBody = bBody; bevelBody.geometry.computeVertexNormals();
 const BOTTLE_IN_Y = .04;
 bottle.position.y = BOTTLE_IN_Y;
 
@@ -240,22 +266,78 @@ const dotTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(3
 const dust = new THREE.Points(dustGeo, new THREE.PointsMaterial({ size: .05, map: dotTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
 scene.add(dust);
 
-// ---------- open / close animation ----------
-let progress = 0, target = 0;
-const openBtn = document.getElementById('openBtn');
-function toggle() {
-  target = target ? 0 : 1;
-  openBtn.textContent = target ? '✦ Close the Box' : '✦ Open the Box';
-  controls.autoRotate = false; setTimeout(() => controls.autoRotate = true, 6000);
-  document.getElementById('hint').style.opacity = 0;
+// ---------- perfume mist ----------
+const M = 160, mPos = new Float32Array(M * 3), mVel = new Float32Array(M * 3), mAge = new Float32Array(M).fill(99);
+const mistGeo = new THREE.BufferGeometry(); mistGeo.setAttribute('position', new THREE.BufferAttribute(mPos, 3));
+const mistTex = canvasTex(64, 64, (ctx) => { const g = ctx.createRadialGradient(32, 32, 0, 32, 32, 32); g.addColorStop(0, 'rgba(255,245,225,.9)'); g.addColorStop(1, 'rgba(255,240,220,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 64, 64); });
+const mistMat = new THREE.PointsMaterial({ size: .07, map: mistTex, transparent: true, opacity: .5, depthWrite: false, blending: THREE.AdditiveBlending });
+const mist = new THREE.Points(mistGeo, mistMat); mist.frustumCulled = false; scene.add(mist);
+let mistIdx = 0; const nozzleW = new THREE.Vector3(), nozzleDir = new THREE.Vector3();
+function emitMist(n) {
+  hole.getWorldPosition(nozzleW);
+  nozzleDir.set(0, 0, 1).applyQuaternion(bottle.getWorldQuaternion(new THREE.Quaternion()));
+  for (let k = 0; k < n; k++) {
+    const i = mistIdx++ % M;
+    mPos.set([nozzleW.x, nozzleW.y, nozzleW.z], i * 3);
+    const s = .5 + Math.random() * .6;
+    mVel.set([nozzleDir.x * s + (Math.random() - .5) * .25, (Math.random() - .3) * .2, nozzleDir.z * s + (Math.random() - .5) * .25], i * 3);
+    mAge[i] = 0;
+  }
 }
-openBtn.onclick = toggle;
+function updateMist(dt) {
+  for (let i = 0; i < M; i++) {
+    mAge[i] += dt;
+    if (mAge[i] > 2) { mPos[i * 3 + 1] = -50; continue; }
+    for (let a = 0; a < 3; a++) { mPos[i * 3 + a] += mVel[i * 3 + a] * dt; mVel[i * 3 + a] *= .97; }
+    mPos[i * 3 + 1] += .04 * dt;
+  }
+  mistGeo.attributes.position.needsUpdate = true;
+}
+
+// ---------- scroll-driven story ----------
+// The hero section is tall; while it is pinned, scrolling moves `target` from 0 → 1.
+const scrolly = document.getElementById('top');
+let progress = 0, target = 0;
+function readScroll() {
+  const r = scrolly.getBoundingClientRect();
+  const total = scrolly.offsetHeight - innerHeight;
+  target = THREE.MathUtils.clamp(-r.top / total, 0, 1);
+}
+addEventListener('scroll', readScroll, { passive: true }); readScroll();
+function scrollToProgress(p) { window.scrollTo({ top: scrolly.offsetTop + p * (scrolly.offsetHeight - innerHeight), behavior: 'smooth' }); }
+const openBtn = document.getElementById('openBtn');
+openBtn.onclick = () => scrollToProgress(target < .95 ? 1 : 0);
+function toggle() { scrollToProgress(target < .5 ? .62 : 0); }
+
+// captions that fade in/out with scroll
+const caps = [...document.querySelectorAll('.cap')].map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b }));
+const heroCopy = document.querySelector('.hero-copy'), hint = document.getElementById('hint');
+function updateUI(p) {
+  caps.forEach(c => {
+    const o = THREE.MathUtils.clamp(Math.min((p - c.a) / .05, (c.b - p) / .05), 0, 1);
+    c.el.style.opacity = o; c.el.style.transform = `translateY(${(1 - o) * 20}px)`;
+  });
+  const h = THREE.MathUtils.clamp(1 - p / .08, 0, 1);
+  heroCopy.style.opacity = h; heroCopy.style.pointerEvents = h > .3 ? 'auto' : 'none';
+  hint.style.opacity = h;
+  document.getElementById('bar').style.transform = `scaleX(${p})`;
+  openBtn.textContent = '↓ Scroll to Unbox';
+}
 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const seg = (p, a, b) => ease(THREE.MathUtils.clamp((p - a) / (b - a), 0, 1));
 const lerp = THREE.MathUtils.lerp;
 
-function applyAnimation(p) {
+// timeline over the whole scroll: box opens 0→.6, cap comes off .66→.86, spray after .9
+function applyAnimation(s) {
+  const p = THREE.MathUtils.clamp(s / .6, 0, 1);
+  const c = seg(s, .66, .86);
+  cap.position.set(lerp(0, .32, seg(s, .74, .86)), CAP_Y + Math.sin(Math.min(c * 1.4, 1) * Math.PI / 2) * .3 - seg(s, .78, .86) * .12, 0);
+  cap.rotation.z = -c * .45; cap.rotation.y = c * .6;
+  if (s > .99) { /* settled */ }
+  applyBox(p);
+}
+function applyBox(p) {
   // 1) lid lifts straight up, 2) swings to the right and rests on the pedestal
   const up = seg(p, 0, .35), away = seg(p, .3, .65);
   lid.position.set(lerp(0, 1.05, away), lerp(LID_BASE_Y, LID_BASE_Y + .9, up) * (1 - away) + .0 * away, lerp(0, .15, away));
@@ -292,13 +374,22 @@ addEventListener('resize', resize); resize();
 
 // ---------- loop ----------
 const clock = new THREE.Clock();
-let first = true;
+const tmp = new THREE.Vector3(), baseDist = camera.position.distanceTo(controls.target);
+let first = true, mistTimer = 1.8;
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  progress += Math.sign(target - progress) * Math.min(Math.abs(target - progress), dt / 3.2);
+  progress = lerp(progress, target, 1 - Math.exp(-dt * 5)); // smooth follow of scroll
   applyAnimation(progress);
-  if (progress > .99) bottle.rotation.y = .35 + Math.sin(t * .8) * .25; // gentle showcase sway
-  controls.target.y = lerp(.75, .6, progress);
+  updateUI(progress);
+  // camera glides in toward the bottle as the cap comes off
+  const zoom = seg(progress, .6, .9);
+  bottle.getWorldPosition(tmp);
+  controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .55, zoom), lerp(0, tmp.z, zoom));
+  const dist = lerp(baseDist, baseDist * .5, zoom);
+  camera.position.sub(controls.target).setLength(dist).add(controls.target);
+  controls.autoRotate = progress < .02;
+  if (progress > .9) { mistTimer += dt; if (mistTimer > 2.2) { mistTimer = 0; emitMist(70); } } // a spritz every couple of seconds
+  updateMist(dt);
   const a = dustGeo.attributes.position.array;
   for (let i = 0; i < N; i++) { a[i * 3 + 1] += spd[i] * dt; if (a[i * 3 + 1] > 4) a[i * 3 + 1] = 0; }
   dustGeo.attributes.position.needsUpdate = true;
