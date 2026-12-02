@@ -18,20 +18,94 @@ const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
 const seg = (p, a, b) => ease(clamp((p - a) / (b - a), 0, 1));
 const lerp = (a, b, t) => a + (b - a) * t;
 
-// ---------- order buttons ----------
+// ---------- checkout ----------
 $('yr').textContent = new Date().getFullYear();
 let qty = 1;
 const fmt = n => 'Rs ' + n.toLocaleString('en-PK');
-const wa = msg => `https://wa.me/${PRODUCT.whatsapp}?text=${encodeURIComponent(msg)}`;
 function updateOrder() {
   $('qty').textContent = qty;
   $('total').textContent = fmt(qty * PRODUCT.price);
-  $('orderBtn').href = wa(`Hi! I'd like to order ${qty} x ${PRODUCT.name} — Total ${fmt(qty * PRODUCT.price)}. My name & address:`);
-  const ro = $('revealOrder'); if (ro) ro.href = wa(`Hi! I'd like to order 1 x ${PRODUCT.name} — ${fmt(PRODUCT.price)}. My name & address:`);
 }
 $('plus').onclick = () => { qty = Math.min(20, qty + 1); updateOrder(); };
 $('minus').onclick = () => { qty = Math.max(1, qty - 1); updateOrder(); };
 updateOrder();
+
+const orderForm = $('orderForm');
+if (orderForm) {
+  const submitButton = $('orderBtn');
+  const orderStatus = $('orderStatus');
+  const whatsappOrderLink = $('whatsappOrderLink');
+  let submitting = false;
+
+  function showOrderForm() {
+    orderForm.hidden = false;
+    orderForm.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    $('customerName').focus({ preventScroll: true });
+  }
+
+  $('showOrderForm').addEventListener('click', showOrderForm);
+  document.querySelectorAll('a[href="#buy"]').forEach(link => {
+    link.addEventListener('click', showOrderForm);
+  });
+
+  orderForm.addEventListener('submit', async event => {
+    event.preventDefault();
+    if (submitting || !orderForm.reportValidity()) return;
+    submitting = true;
+    submitButton.disabled = true;
+    whatsappOrderLink.hidden = true;
+    orderStatus.dataset.tone = '';
+    orderStatus.textContent = 'Submitting your order…';
+
+    try {
+      const response = await fetch('/api/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          productKey: document.body.dataset.product,
+          quantity: qty,
+          customerName: $('customerName').value,
+          phone: $('customerPhone').value,
+          email: $('customerEmail').value,
+          address: $('deliveryAddress').value,
+          whatsappConsent: $('whatsappConsent').checked,
+          website: orderForm.elements.website.value,
+        }),
+      });
+      const result = await response.json().catch(() => null);
+      if (!response.ok) throw new Error(result.error || 'We could not submit your order. Please try again.');
+
+      const message = [
+        'Hello AURA, I have placed an order on your website.',
+        `Order: ${result.orderId}`,
+        `Product: ${PRODUCT.name}`,
+        `Quantity: ${qty}`,
+        `Total: ${fmt(qty * PRODUCT.price)}`,
+        `Name: ${$('customerName').value.trim()}`,
+        `WhatsApp: ${$('customerPhone').value.trim()}`,
+        `Email: ${$('customerEmail').value.trim()}`,
+        `Delivery address: ${$('deliveryAddress').value.trim()}`,
+      ].join('\n');
+      whatsappOrderLink.href = `https://wa.me/${PRODUCT.whatsapp}?text=${encodeURIComponent(message)}`;
+      whatsappOrderLink.hidden = false;
+      orderStatus.dataset.tone = result.emailStatus === 'failed' ? 'warning' : 'success';
+      orderStatus.textContent = result.emailStatus === 'failed'
+        ? `Order ${result.orderId} was saved, but the store email notification failed. Send the order details to AURA on WhatsApp below.`
+        : $('whatsappConsent').checked
+          ? `Order ${result.orderId} saved. Send the order details to AURA on WhatsApp below. We’ll message you after reviewing it.`
+          : `Order ${result.orderId} saved. Send the order details to AURA on WhatsApp below. WhatsApp status updates are off for this order.`;
+      orderForm.reset();
+      qty = 1;
+      updateOrder();
+    } catch (error) {
+      orderStatus.dataset.tone = 'error';
+      orderStatus.textContent = error.message || 'We could not submit your order. Please try again.';
+    } finally {
+      submitting = false;
+      submitButton.disabled = false;
+    }
+  });
+}
 
 // ---------- build the photo stage ----------
 const stage = $('stage');

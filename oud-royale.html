@@ -63,7 +63,7 @@
             <p class="tagline">A distinctive AURA fragrance, presented in a rich black-and-gold signature box.</p>
             <div class="price"><span class="cur">Rs</span>3,499</div>
             <p class="spec">50 ml Eau de Parfum · Made in Pakistan · Gift box included</p>
-            <a class="btn gold big" id="revealOrder" target="_blank" rel="noopener">Order on WhatsApp</a>
+            <a class="btn gold big" id="revealOrder" href="#buy">Order Now</a>
             <a class="btn ghost big" href="#buy">More details ↓</a>
           </div>
         </div>
@@ -119,7 +119,7 @@
         <ul class="perks">
           <li>✓ Cash on delivery across Pakistan</li>
           <li>✓ Comes in the signature gift box</li>
-          <li>✓ Order directly on WhatsApp</li>
+          <li>✓ Send order details to WhatsApp</li>
         </ul>
         <div class="qty">
           <button id="minus" aria-label="Decrease">−</button>
@@ -127,8 +127,19 @@
           <button id="plus" aria-label="Increase">+</button>
           <span class="total">Total: <b id="total">Rs 3,499</b></span>
         </div>
-        <a id="orderBtn" class="btn gold big" target="_blank" rel="noopener">Order on WhatsApp</a>
-        <a class="btn ghost big" href="tel:+923070055110">Call 0307 0055110</a>
+        <button id="showOrderForm" class="btn gold big" type="button">Order Now</button>
+        <form id="orderForm" class="order-form" method="post" action="/api/orders" hidden>
+          <label>Full name<input id="customerName" name="customerName" autocomplete="name" minlength="2" maxlength="100" required /></label>
+          <label>WhatsApp / mobile number<input id="customerPhone" name="phone" type="tel" inputmode="tel" autocomplete="tel" placeholder="0307 0055110" required /></label>
+          <label>Email address<input id="customerEmail" name="email" type="email" autocomplete="email" maxlength="254" required /></label>
+          <label>Delivery address<textarea id="deliveryAddress" name="address" autocomplete="street-address" minlength="8" maxlength="500" required></textarea></label>
+          <label class="whatsapp-consent"><input id="whatsappConsent" name="whatsappConsent" type="checkbox" /> Send me order status updates on WhatsApp.</label>
+          <p class="privacy-note">Your details are used to process this order. WhatsApp updates are sent only if you opt in.</p>
+          <div class="order-honeypot" aria-hidden="true"><label>Company<input name="website" tabindex="-1" autocomplete="off" /></label></div>
+          <button id="orderBtn" class="btn gold big" type="submit">Save Order</button>
+          <p id="orderStatus" class="order-status" role="status" aria-live="polite"></p>
+          <a id="whatsappOrderLink" class="btn ghost big" href="#" target="_blank" rel="noopener noreferrer" hidden>Open WhatsApp to Send Order</a>
+        </form>
       </div>
     </div>
   </section>

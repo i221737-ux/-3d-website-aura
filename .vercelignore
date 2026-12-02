@@ -1,3 +1,7 @@
 .claude
 README.md
 .git
+.env*
+tests
+supabase
+photos/hf_*.png

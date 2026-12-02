@@ -95,6 +95,21 @@ code{color:var(--gold2)}
 .qty #qty{min-width:20px;text-align:center;font-size:18px}
 .total{margin-left:auto;color:var(--muted);font-size:14px}.total b{color:var(--gold2)}
 .btn.big{width:100%;padding:17px;font-size:15px;margin-top:10px}
+.order-form{display:grid;gap:14px;margin:18px 0}
+.order-form[hidden],.order-form [hidden]{display:none}
+.order-form>label{display:grid;gap:7px;color:var(--gold2);font-size:13px}
+.order-form input:not([type=checkbox]),.order-form textarea{width:100%;padding:12px 14px;border:1px solid #d8b06255;border-radius:10px;background:#06070c;color:var(--text);font:14px Inter,system-ui,sans-serif}
+.order-form textarea{min-height:88px;resize:vertical}
+.order-form input:focus,.order-form textarea:focus{outline:2px solid #d8b06288;outline-offset:1px}
+.order-form .whatsapp-consent{display:flex;align-items:flex-start;gap:10px;color:var(--muted);line-height:1.5}
+.whatsapp-consent input{margin-top:3px;accent-color:var(--gold)}
+.privacy-note{color:var(--muted);font-size:11px;line-height:1.5}
+.order-form button:disabled{opacity:.55;cursor:wait;transform:none}
+.order-status{min-height:20px;color:var(--muted);font-size:13px;line-height:1.5}
+.order-status[data-tone=success]{color:#a7dfb4}
+.order-status[data-tone=warning]{color:#f0ca7a}
+.order-status[data-tone=error]{color:#ff9c9c}
+.order-honeypot{position:absolute;left:-10000px;width:1px;height:1px;overflow:hidden}
 footer{text-align:center;padding:70px 6vw;border-top:1px solid #d8b06222;display:grid;gap:10px;justify-items:center;color:var(--muted)}
 footer .small{max-width:520px}
 

@@ -1,0 +1,62 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>AURA Orders</title>
+  <link rel="stylesheet" href="style.css" />
+  <link rel="stylesheet" href="admin.css" />
+  <script src="admin.js" defer></script>
+</head>
+<body class="admin-page">
+  <header class="admin-header">
+    <a class="brand" href="/" aria-label="AURA storefront"><span class="word">AURA</span></a>
+    <p>Order management</p>
+  </header>
+
+  <main class="admin-shell">
+    <section id="loginPanel" class="admin-panel">
+      <p class="eyebrow">Owner access</p>
+      <h1>Sign in to orders</h1>
+      <form id="loginForm" class="admin-form">
+        <label>Email address<input name="email" type="email" autocomplete="username" required /></label>
+        <label>Password<input name="password" type="password" autocomplete="current-password" required /></label>
+        <button class="btn gold" type="submit">Sign in</button>
+      </form>
+      <p id="loginMessage" class="admin-message" role="status" aria-live="polite"></p>
+    </section>
+
+    <section id="ordersPanel" hidden>
+      <div class="orders-heading">
+        <div>
+          <p class="eyebrow">AURA by Ayaan</p>
+          <h1>Orders</h1>
+        </div>
+        <button id="logoutButton" class="btn ghost" type="button">Sign out</button>
+      </div>
+      <div class="order-summary" aria-live="polite">
+        <span id="orderCount">Loading orders…</span>
+        <button id="refreshButton" class="btn ghost" type="button">Refresh</button>
+      </div>
+      <p id="dashboardMessage" class="admin-message" role="status" aria-live="polite"></p>
+      <div class="table-scroll">
+        <table class="orders-table">
+          <thead>
+            <tr>
+              <th scope="col">Order</th>
+              <th scope="col">Customer</th>
+              <th scope="col">Items</th>
+              <th scope="col">Delivery address</th>
+              <th scope="col">Status / notifications</th>
+              <th scope="col">Actions</th>
+            </tr>
+          </thead>
+          <tbody id="ordersBody"></tbody>
+        </table>
+      </div>
+      <button id="loadMoreButton" class="btn ghost load-more" type="button" hidden>Load more orders</button>
+    </section>
+  </main>
+</body>
+</html>
