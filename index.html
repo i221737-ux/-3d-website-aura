@@ -24,10 +24,44 @@
     <div id="stage"></div>
     <div class="bar"><i id="bar"></i></div>
     <div class="caps">
-      <div class="cap" data-a=".08" data-b=".3"><p class="eyebrow">Chapter I</p><h3>The Keepsake Case</h3><p>Deep maroon, edged in printed gold.</p></div>
-      <div class="cap" data-a=".32" data-b=".62"><p class="eyebrow">Chapter II</p><h3>Revealing Love Spell</h3><p>Frosted glass, rising from its case.</p></div>
-      <div class="cap" data-a=".66" data-b=".9"><p class="eyebrow">Chapter III</p><h3>Uncapped</h3><p>Crystal-cut cap. Champagne collar. Fine mist.</p></div>
-      <div class="cap" data-a=".92" data-b="2"><p class="eyebrow">Where Elegance Lingers</p><h3>Rs 3,499</h3><a href="#buy" class="btn gold">Buy Now</a></div>
+      <!-- EDIT the text below to tell your own story -->
+      <div class="cap panel left" data-a=".06" data-b=".3">
+        <p class="eyebrow">Our Story</p>
+        <h3>How AURA Began</h3>
+        <p>AURA was born from a simple belief — that a fragrance should be remembered long after you leave the room.</p>
+        <p>Founded by Ayaan and made in Pakistan, every bottle is crafted for those who want to be unforgettable, and stay authentic.</p>
+      </div>
+      <div class="cap panel right" data-a=".32" data-b=".6">
+        <p class="eyebrow">The Fragrance</p>
+        <h3>Love Spell</h3>
+        <p>A captivating blend of floral sweetness and warm sensuality.</p>
+        <p>Frosted glass, gold-foil lettering and a crystal-cut cap — presented in a deep maroon keepsake case.</p>
+      </div>
+      <div class="cap panel left" data-a=".64" data-b=".84">
+        <p class="eyebrow">Fragrance Notes</p>
+        <h3>Uncapped</h3>
+        <ul class="mini-notes">
+          <li><span>🍓</span><div><b>Top</b>Strawberry, Bergamot</div></li>
+          <li><span>🌹</span><div><b>Heart</b>Rose, Jasmine</div></li>
+          <li><span>🌼</span><div><b>Base</b>Vanilla, Musk</div></li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- final reveal: red scene with the product poster, price & order -->
+    <div class="reveal" id="reveal">
+      <div class="reveal-in">
+        <div class="reveal-img"><img src="photos/poster.webp" alt="AURA Love Spell perfume with its box, rose and jasmine" /></div>
+        <div class="reveal-copy">
+          <p class="eyebrow">AURA · Perfume</p>
+          <h2>Love Spell</h2>
+          <p class="tagline">A captivating blend of floral sweetness and warm sensuality.</p>
+          <div class="price"><span class="cur">Rs</span>3,499</div>
+          <p class="spec">50 ml Eau de Parfum · Gift box included · Cash on delivery</p>
+          <a class="btn gold big" id="revealOrder" target="_blank" rel="noopener">Order on WhatsApp</a>
+          <a class="btn ghost big" href="#buy">More details ↓</a>
+        </div>
+      </div>
     </div>
     <div class="loader" id="loader"><div class="ring"></div><p>Preparing your experience…</p></div>
 
@@ -66,18 +100,17 @@
       <p class="eyebrow">Fragrance Pyramid</p>
       <h2>Notes of Love Spell</h2>
       <div class="pyramid">
-        <div class="tier"><span>Top</span><p>Bergamot · Saffron · Pink Pepper</p></div>
-        <div class="tier"><span>Heart</span><p>Rose · Oud · Amber</p></div>
-        <div class="tier"><span>Base</span><p>Sandalwood · Musk · Vanilla</p></div>
+        <div class="tier"><span>Top</span><p>Strawberry · Bergamot</p></div>
+        <div class="tier"><span>Heart</span><p>Rose · Jasmine</p></div>
+        <div class="tier"><span>Base</span><p>Vanilla · Musk</p></div>
       </div>
-      <p class="small">* Edit these notes in <code>index.html</code> to match your exact formula.</p>
     </div>
   </section>
 
   <section class="buy" id="buy">
     <div class="wrap buy-grid">
       <div class="product-pic">
-        <img src="photos/2.webp" alt="AURA Love Spell perfume box" onerror="this.parentElement.style.display='none'" />
+        <img src="photos/6.webp" alt="AURA Love Spell frosted perfume bottle" onerror="this.parentElement.style.display='none'" />
       </div>
       <div class="buy-card">
         <p class="eyebrow">AURA · Love Spell</p>

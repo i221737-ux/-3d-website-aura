@@ -28,6 +28,7 @@ function updateOrder() {
   document.getElementById('total').textContent = fmt(qty * PRODUCT.price);
   const msg = `Hi! I'd like to order ${qty} x ${PRODUCT.name} — Total ${fmt(qty * PRODUCT.price)}. My name & address:`;
   document.getElementById('orderBtn').href = `https://wa.me/${PRODUCT.whatsapp}?text=${encodeURIComponent(msg)}`;
+  document.getElementById('revealOrder').href = `https://wa.me/${PRODUCT.whatsapp}?text=${encodeURIComponent(`Hi! I'd like to order 1 x ${PRODUCT.name} — ${fmt(PRODUCT.price)}. My name & address:`)}`;
 }
 document.getElementById('plus').onclick = () => { qty = Math.min(20, qty + 1); updateOrder(); };
 document.getElementById('minus').onclick = () => { qty = Math.max(1, qty - 1); updateOrder(); };
@@ -262,14 +263,14 @@ const paperMat = (map, side = THREE.FrontSide) => {
 const etch = canvasTex(256, 256, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 128 + (Math.random() - .5) * 40; d.data[i + 1] = 128 + (Math.random() - .5) * 40; d.data[i + 2] = 255; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); }, false);
 etch.wrapS = etch.wrapT = THREE.RepeatWrapping; etch.repeat.set(8, 8);
 const frosted = new THREE.MeshPhysicalMaterial({
-  color: 0xffffff, emissive: 0x1e1c1a, roughness: .36, transmission: .97, thickness: .45, ior: 1.5,
-  attenuationColor: 0xf5efe6, attenuationDistance: 2, specularIntensity: 1, envMapIntensity: 1.5,
+  color: 0xfff0f4, emissive: 0x221a1e, roughness: .36, transmission: .97, thickness: .45, ior: 1.5,
+  attenuationColor: 0xf6dce6, attenuationDistance: 2, specularIntensity: 1, envMapIntensity: 1.5,
   normalMap: etch, normalScale: new THREE.Vector2(.12, .12),
   clearcoat: .15, clearcoatRoughness: .5,
 });
 const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transmission: 1, thickness: .15, ior: 1.55, dispersion: 3, specularIntensity: 1, emissive: 0x1c1c22, clearcoat: 1, envMapIntensity: 3, flatShading: true });
 // brushed champagne metal collar: anisotropic highlights stretch around it like real spun metal
-const champagne = new THREE.MeshPhysicalMaterial({ color: 0xe6cbb4, metalness: 1, roughness: .22, anisotropy: .8, anisotropyRotation: Math.PI / 2, envMapIntensity: 1.4 });
+const champagne = new THREE.MeshPhysicalMaterial({ color: 0xf1c97a, metalness: 1, roughness: .14, anisotropy: .5, anisotropyRotation: Math.PI / 2, envMapIntensity: 1.4 });
 const goldMetal = new THREE.MeshStandardMaterial({ color: 0xe4c27a, metalness: 1, roughness: .16 });
 const silver = new THREE.MeshStandardMaterial({ color: 0xd0d0d4, metalness: 1, roughness: .2 });
 
@@ -400,6 +401,8 @@ const toggle = () => scrollToProgress(target < .5 ? .62 : 0);
 
 const caps = [...document.querySelectorAll('.cap')].map(el => ({ el, a: +el.dataset.a, b: +el.dataset.b }));
 const heroCopy = document.querySelector('.hero-copy'), hint = document.getElementById('hint'), bar = document.getElementById('bar');
+const reveal = document.getElementById('reveal');
+let viewShift = -.17, appliedShift = null;
 function updateUI(p) {
   caps.forEach(c => {
     const o = THREE.MathUtils.clamp(Math.min((p - c.a) / .05, (c.b - p) / .05), 0, 1);
@@ -408,6 +411,13 @@ function updateUI(p) {
   const h = THREE.MathUtils.clamp(1 - p / .08, 0, 1);
   heroCopy.style.opacity = h; heroCopy.style.pointerEvents = h > .3 ? 'auto' : 'none';
   hint.style.opacity = h; bar.style.transform = `scaleX(${p})`;
+  // final reveal fades in over the 3D scene
+  const r = seg(p, .86, .95);
+  reveal.style.opacity = r; reveal.style.visibility = r > .01 ? 'visible' : 'hidden';
+  reveal.querySelector('.reveal-in').style.transform = `translateY(${(1 - r) * 40}px) scale(${.97 + r * .03})`;
+  // on desktop, slide the product away from whichever side the info panel is on
+  const side = seg(p, .27, .35) - seg(p, .57, .65);
+  viewShift = -.17 + .32 * side;
 }
 
 const ease = t => t < .5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -453,7 +463,7 @@ function resize() {
   renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h);
   camera.aspect = w / h;
-  if (w > 800) camera.setViewOffset(w, h, -w * .17, 0, w, h);
+  if (w > 800) camera.setViewOffset(w, h, w * viewShift, 0, w, h);
   else camera.setViewOffset(w, h, 0, h * .2, w, h);
   camera.fov = w > 800 ? 32 : 58;
   camera.updateProjectionMatrix();
@@ -467,10 +477,14 @@ let first = true, mistTimer = 1.8, pinned = null, frameAvg = 1 / 60, slowFor = 0
 window.__setP = v => { pinned = v; }; // testing helper
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
-  if (!first && scrolly.getBoundingClientRect().bottom < 0) return; // 3D is off-screen → don't render (saves battery & keeps scrolling smooth)
+  if (!first && (scrolly.getBoundingClientRect().bottom < 0 || target > .97 && progress > .97)) return; // 3D hidden (scrolled past, or covered by the reveal) → skip rendering
   progress = pinned ?? lerp(progress, target, 1 - Math.exp(-dt * 5));
   applyAnimation(progress);
   updateUI(progress);
+  if (stage.clientWidth > 800 && Math.abs(viewShift - (appliedShift ?? 99)) > .0005) {
+    appliedShift = viewShift; const w = stage.clientWidth, h = stage.clientHeight;
+    camera.setViewOffset(w, h, w * viewShift, 0, w, h); camera.updateProjectionMatrix();
+  }
   const zoom = seg(progress, .6, .9);
   bottle.getWorldPosition(tmp);
   controls.target.set(lerp(0, tmp.x, zoom), lerp(.75, tmp.y + .48, zoom), lerp(0, tmp.z, zoom));
