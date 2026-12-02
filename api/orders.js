@@ -1,4 +1,4 @@
-const { getDatabaseConfig, getEmailConfig } = require('../server/config');
+const { getDatabaseConfig } = require('../server/config');
 const { insertOrder, updateOrder } = require('../server/database');
 const { methodNotAllowed, readJsonBody, requireSameOrigin, sendJson } = require('../server/http');
 const { sendOrderAlert } = require('../server/notifications');
@@ -11,8 +11,7 @@ module.exports = async function handler(req, res) {
   let orderInput;
   try {
     orderInput = validateOrder(await readJsonBody(req));
-    getDatabaseConfig();
-    getEmailConfig();
+    getDatabaseConfig(); // email alerts are optional: an order still saves without them
   } catch (error) {
     if (error instanceof ValidationError || error.code === 'BAD_REQUEST') {
       return sendJson(res, 400, { error: error.message });

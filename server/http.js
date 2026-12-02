@@ -26,6 +26,12 @@ function requireSameOrigin(req, res) {
 
   addOrigin(process.env.PUBLIC_SITE_URL);
   if (process.env.VERCEL_URL) addOrigin(`https://${process.env.VERCEL_URL}`);
+  // Vercel's main production address (e.g. aura-by-ayaan.vercel.app) and any custom domain
+  if (process.env.VERCEL_PROJECT_PRODUCTION_URL) addOrigin(`https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`);
+  if (process.env.VERCEL_BRANCH_URL) addOrigin(`https://${process.env.VERCEL_BRANCH_URL}`);
+  // The page and the API are served by the same site, so the request's own host is always trusted
+  const host = req.headers['x-forwarded-host'] || req.headers.host;
+  if (host && process.env.VERCEL) addOrigin(`https://${host}`);
   for (const value of (process.env.ALLOWED_ORIGINS || '').split(',')) addOrigin(value.trim());
   if (process.env.NODE_ENV !== 'production') {
     for (const host of ['localhost', '127.0.0.1']) {
