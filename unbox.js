@@ -5,9 +5,9 @@
 
 /* ================= PRODUCT SETTINGS (edit here) ================= */
 const PRODUCTS = {
-  loveSpell:  { name: 'AURA Love Spell Perfume (50ml)', price: 3499, whatsapp: '923070058110', stages: 'love-spell' },
-  legacy:     { name: 'AURA Legacy Perfume',            price: 3499, whatsapp: '923070058110', stages: 'legacy' },
-  oudRoyale:  { name: 'AURA Oud Royale Perfume (50ml)', price: 3499, whatsapp: '923070058110', stages: 'oud-royale' },
+  loveSpell:  { name: 'AURA Love Spell Perfume (50ml)', price: 3499, whatsapp: '923070055110', stages: 'love-spell' },
+  legacy:     { name: 'AURA Legacy Perfume',            price: 3499, whatsapp: '923070055110', stages: 'legacy' },
+  oudRoyale:  { name: 'AURA Oud Royale Perfume (50ml)', price: 3499, whatsapp: '923070055110', stages: 'oud-royale' },
 };
 const PRODUCT = PRODUCTS[document.body.dataset.product || 'loveSpell'];
 /* =============================================================== */
