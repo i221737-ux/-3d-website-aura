@@ -1,7 +1,7 @@
 const { getDatabaseConfig } = require('../server/config');
 const { insertOrder, updateOrder } = require('../server/database');
 const { methodNotAllowed, readJsonBody, requireSameOrigin, sendJson } = require('../server/http');
-const { sendOrderAlert } = require('../server/notifications');
+const { sendOrderAlert, sendOwnerWhatsApp, ownerWhatsAppConfigured } = require('../server/notifications');
 const { validateOrder, ValidationError } = require('../server/validation');
 
 module.exports = async function handler(req, res) {
@@ -39,12 +39,14 @@ module.exports = async function handler(req, res) {
     return sendJson(res, 502, { error: 'We could not save your order. Please try again or call 0307 0055110.' });
   }
 
-  let emailStatus = 'sent';
-  try {
-    await sendOrderAlert(order);
-  } catch {
-    emailStatus = 'failed';
-  }
+  // Send the order to the owner's WhatsApp and email at the same time; neither blocks the order.
+  const [whatsappResult, emailResult] = await Promise.allSettled([
+    ownerWhatsAppConfigured() ? sendOwnerWhatsApp(order) : Promise.reject(new Error('not configured')),
+    sendOrderAlert(order),
+  ]);
+  const ownerWhatsappStatus = whatsappResult.status === 'fulfilled' ? 'sent'
+    : ownerWhatsAppConfigured() ? 'failed' : 'not_configured';
+  let emailStatus = emailResult.status === 'fulfilled' ? 'sent' : 'failed';
 
   try {
     await updateOrder(order.id, {
@@ -59,6 +61,7 @@ module.exports = async function handler(req, res) {
     orderId: order.id,
     status: order.status,
     emailStatus,
+    ownerWhatsappStatus,
     whatsappStatus: order.whatsapp_status,
   });
 };

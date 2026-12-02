@@ -25,6 +25,7 @@ const fmt = n => 'Rs ' + n.toLocaleString('en-PK');
 function updateOrder() {
   $('qty').textContent = qty;
   $('total').textContent = fmt(qty * PRODUCT.price);
+  if (typeof renderSummary === 'function') renderSummary();
 }
 $('plus').onclick = () => { qty = Math.min(20, qty + 1); updateOrder(); };
 $('minus').onclick = () => { qty = Math.max(1, qty - 1); updateOrder(); };
@@ -36,6 +37,24 @@ if (orderForm) {
   const orderStatus = $('orderStatus');
   const whatsappOrderLink = $('whatsappOrderLink');
   let submitting = false;
+
+  // Live order table: fills in as the customer types. The same details are sent to AURA's WhatsApp.
+  const summary = document.createElement('div');
+  summary.className = 'order-summary';
+  summary.innerHTML = '<p class="order-summary-title">Your order</p><table><tbody></tbody></table>';
+  orderForm.insertBefore(summary, submitButton);
+  const esc = t => String(t).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  window.renderSummary = function renderSummary() {
+    const v = id => ($(id) && $(id).value.trim()) || '—';
+    const rows = [
+      ['Product', PRODUCT.name], ['Quantity', qty], ['Price', fmt(PRODUCT.price)], ['Total', fmt(qty * PRODUCT.price)],
+      ['Name', v('customerName')], ['WhatsApp', v('customerPhone')], ['Email', v('customerEmail')], ['Address', v('deliveryAddress')],
+    ];
+    summary.querySelector('tbody').innerHTML = rows.map(([k, val], i) =>
+      `<tr${i === 3 ? ' class="total-row"' : ''}><th>${k}</th><td>${esc(val)}</td></tr>`).join('');
+  };
+  orderForm.addEventListener('input', renderSummary);
+  renderSummary();
 
   function showOrderForm() {
     orderForm.hidden = false;
@@ -88,12 +107,18 @@ if (orderForm) {
       ].join('\n');
       whatsappOrderLink.href = `https://wa.me/${PRODUCT.whatsapp}?text=${encodeURIComponent(message)}`;
       whatsappOrderLink.hidden = false;
+      if (result.ownerWhatsappStatus === 'sent') {
+        orderStatus.dataset.tone = 'success';
+        orderStatus.textContent = `Order ${result.orderId.slice(0, 8).toUpperCase()} received! AURA has been sent your order on WhatsApp and will contact you soon.`;
+        whatsappOrderLink.textContent = 'Chat with AURA on WhatsApp';
+      } else {
       orderStatus.dataset.tone = result.emailStatus === 'failed' ? 'warning' : 'success';
       orderStatus.textContent = result.emailStatus === 'failed'
         ? `Order ${result.orderId} was saved, but the store email notification failed. Send the order details to AURA on WhatsApp below.`
         : $('whatsappConsent').checked
           ? `Order ${result.orderId} saved. Send the order details to AURA on WhatsApp below. We’ll message you after reviewing it.`
           : `Order ${result.orderId} saved. Send the order details to AURA on WhatsApp below. WhatsApp status updates are off for this order.`;
+      }
       orderForm.reset();
       qty = 1;
       updateOrder();

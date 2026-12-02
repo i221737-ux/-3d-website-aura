@@ -86,4 +86,46 @@ async function sendWhatsAppStatus(order, status) {
   if (!response.ok) throw new NotificationError('WhatsApp', response.status);
 }
 
-module.exports = { NotificationError, sendOrderAlert, sendWhatsAppStatus };
+
+// ---- Owner WhatsApp alert (CallMeBot: free, sends to the shop owner's own number) ----
+// Needs CALLMEBOT_APIKEY (from CallMeBot after one-time activation) and OWNER_WHATSAPP (e.g. +923070055110).
+function ownerWhatsAppConfigured() {
+  return Boolean(process.env.CALLMEBOT_APIKEY);
+}
+
+function formatOwnerOrderMessage(order) {
+  const rs = n => `Rs ${Number(n).toLocaleString('en-PK')}`;
+  return [
+    '*NEW AURA ORDER* 🛍️',
+    `Order: ${order.id.slice(0, 8).toUpperCase()}`,
+    '━━━━━━━━━━━━━━',
+    `*Product:* ${order.product_name}`,
+    `*Qty:* ${order.quantity}`,
+    `*Price:* ${rs(order.unit_price)}`,
+    `*Total:* ${rs(order.total)}`,
+    '━━━━━━━━━━━━━━',
+    `*Name:* ${order.customer_name}`,
+    `*WhatsApp:* ${order.customer_phone}`,
+    `*Email:* ${order.customer_email}`,
+    `*Address:* ${order.delivery_address}`,
+    '━━━━━━━━━━━━━━',
+    `Updates opted in: ${order.whatsapp_consent ? 'Yes' : 'No'}`,
+  ].join('\n');
+}
+
+async function sendOwnerWhatsApp(order) {
+  const apiKey = process.env.CALLMEBOT_APIKEY;
+  const phone = (process.env.OWNER_WHATSAPP || '+923070055110').replace(/[^\d+]/g, '');
+  if (!apiKey) throw new NotificationError('Owner WhatsApp', 0);
+  const url = `https://api.callmebot.com/whatsapp.php?phone=${encodeURIComponent(phone)}`
+    + `&text=${encodeURIComponent(formatOwnerOrderMessage(order))}&apikey=${encodeURIComponent(apiKey)}`;
+  let response;
+  try {
+    response = await fetch(url, { signal: AbortSignal.timeout(8000) });
+  } catch {
+    throw new NotificationError('Owner WhatsApp', 502);
+  }
+  if (!response.ok) throw new NotificationError('Owner WhatsApp', response.status);
+}
+
+module.exports = { NotificationError, sendOrderAlert, sendWhatsAppStatus, sendOwnerWhatsApp, ownerWhatsAppConfigured, formatOwnerOrderMessage };

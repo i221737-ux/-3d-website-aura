@@ -234,3 +234,33 @@ test('sends WhatsApp status through the configured approved-template endpoint', 
     global.fetch = originalFetch;
   }
 });
+
+test('sends the new order table to the owner WhatsApp via CallMeBot', async () => {
+  const { sendOwnerWhatsApp, formatOwnerOrderMessage } = require('../server/notifications');
+  const order = {
+    id: '25bb27dc-9a25-4cbc-9640-40895c8c99cd', product_name: 'AURA Love Spell Perfume (50ml)', quantity: 2,
+    unit_price: 3499, total: 6998, customer_name: 'Ali Khan', customer_phone: '+923001234567',
+    customer_email: 'ali@example.com', delivery_address: 'House 1, Lahore', whatsapp_consent: false,
+  };
+  const text = formatOwnerOrderMessage(order);
+  assert.match(text, /NEW AURA ORDER/);
+  assert.match(text, /Total:\* Rs 6,998/);
+  assert.match(text, /Ali Khan/);
+
+  const saved = { key: process.env.CALLMEBOT_APIKEY, owner: process.env.OWNER_WHATSAPP, fetch: global.fetch };
+  process.env.CALLMEBOT_APIKEY = 'test-key';
+  process.env.OWNER_WHATSAPP = '+92 307 0055110';
+  let calledUrl;
+  global.fetch = async url => { calledUrl = new URL(url); return { ok: true, status: 200 }; };
+  try {
+    await sendOwnerWhatsApp(order);
+    assert.equal(calledUrl.hostname, 'api.callmebot.com');
+    assert.equal(calledUrl.searchParams.get('phone'), '+923070055110');
+    assert.equal(calledUrl.searchParams.get('apikey'), 'test-key');
+    assert.match(calledUrl.searchParams.get('text'), /House 1, Lahore/);
+  } finally {
+    global.fetch = saved.fetch;
+    if (saved.key === undefined) delete process.env.CALLMEBOT_APIKEY; else process.env.CALLMEBOT_APIKEY = saved.key;
+    if (saved.owner === undefined) delete process.env.OWNER_WHATSAPP; else process.env.OWNER_WHATSAPP = saved.owner;
+  }
+});
