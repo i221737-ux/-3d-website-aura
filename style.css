@@ -5,12 +5,13 @@
 html{scroll-behavior:smooth}
 body{background:var(--ink);color:var(--text);font-family:Inter,system-ui,sans-serif;overflow-x:hidden}
 a{color:inherit;text-decoration:none}
-.mono{display:inline-grid;place-items:center;width:30px;height:30px;border:1px solid var(--gold);border-radius:50%;font-family:Cinzel,serif;color:var(--gold);font-size:15px}
+.mono{width:38px;height:38px;flex:none;display:block;filter:drop-shadow(0 0 6px #f3c24a33)}
 .eyebrow{font-family:Cinzel,serif;letter-spacing:.35em;text-transform:uppercase;color:var(--gold);font-size:12px;margin-bottom:14px}
 
 /* nav */
-.nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:18px 5vw;background:linear-gradient(#06070cdd,#06070c00)}
-.brand{font-family:Cinzel,serif;letter-spacing:.3em;display:flex;gap:10px;align-items:center;color:var(--gold2)}
+.nav{position:fixed;top:0;left:0;right:0;z-index:20;display:flex;justify-content:space-between;align-items:center;padding:18px 5vw;background:linear-gradient(#06070cf7 72%,#06070c00)}
+.brand{font-family:Cinzel,serif;display:flex;gap:12px;align-items:center;line-height:1}
+.brand .word{font-size:18px;font-weight:600;letter-spacing:.32em;margin-right:-.32em;background:linear-gradient(180deg,#ffe9a0,#f3c24a 55%,#d9902a);-webkit-background-clip:text;background-clip:text;color:transparent}
 .nav nav{display:flex;gap:28px;align-items:center;font-size:14px}
 .nav nav a{color:var(--muted);transition:.3s}
 .nav nav a:hover{color:var(--gold2)}
