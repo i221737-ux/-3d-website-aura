@@ -2,6 +2,9 @@ import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
 
+// phones / low-core devices render at a lower resolution
+const LOW = matchMedia('(max-width: 800px)').matches || (navigator.hardwareConcurrency || 8) <= 4;
+
 /* ================= PRODUCT SETTINGS (edit here) ================= */
 const PRODUCT = {
   name: 'AURA Love Spell Perfume (50ml)',
@@ -169,8 +172,9 @@ const labelTex = canvasTex(1024, 1400, (ctx, w, h) => {
 
 // ================= renderer / scene =================
 const stage = document.getElementById('stage');
-const renderer = new THREE.WebGLRenderer({ antialias: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+let pixelRatio = Math.min(devicePixelRatio, LOW ? 1.25 : 1.75);
+renderer.setPixelRatio(pixelRatio);
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure = 1.1;
 renderer.shadowMap.enabled = true;
@@ -197,7 +201,10 @@ function studioEnv() {
   strip(1.4, 9, 6, 3, 2, -Math.PI / 2, 0, 0xffe2b0, 6);
   strip(10, 1.2, 0, 9, 0, 0, Math.PI / 2, 0xffffff, 4);
   strip(5, 3, 0, 3, 8, Math.PI, 0, 0xffffff, 3);
-  return pmrem.fromScene(env, 0.03).texture;
+  strip(3, 3, -4, 5, 5, Math.PI * .75, -.4, 0xffffff, 5);      // big key softbox (front-left, high)
+  strip(.5, 6, 4.5, 2, -4, -Math.PI * .25, 0, 0xffb070, 10);   // warm back kicker → amber edge glints
+  strip(.4, 4, -2, 1.5, -6, 0, 0, 0xffffff, 6);                // thin back strip → glass edge line
+  return pmrem.fromScene(env, 0.02).texture;
 }
 scene.environment = studioEnv();
 
@@ -212,19 +219,57 @@ controls.autoRotate = true; controls.autoRotateSpeed = .6;
 scene.add(new THREE.HemisphereLight(0xffeedd, 0x1a0805, .5));
 const key = new THREE.DirectionalLight(0xfff1de, 2.4);
 key.position.set(3, 5, 4); key.castShadow = true;
-key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = key.shadow.camera.bottom = -3; key.shadow.camera.right = key.shadow.camera.top = 3;
-key.shadow.radius = 8; key.shadow.bias = -0.0004; key.shadow.normalBias = .02;
+key.shadow.mapSize.set(2048, 2048); key.shadow.camera.left = key.shadow.camera.bottom = -2.6; key.shadow.camera.right = key.shadow.camera.top = 2.6;
+key.shadow.camera.near = 1; key.shadow.camera.far = 14;
+key.shadow.radius = 6; key.shadow.bias = -0.0004; key.shadow.normalBias = .02;
 scene.add(key);
+key.shadow.autoUpdate = true;
 const rim = new THREE.PointLight(0xffa64d, 8, 10); rim.position.set(-3, 2.5, -2.5); scene.add(rim);
 const fill = new THREE.PointLight(0xffffff, 4, 10); fill.position.set(2.5, 1.2, 3); scene.add(fill);
 
 // ================= materials =================
 const grain = canvasTex(512, 512, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { const v = 100 + Math.random() * 60; d.data[i] = d.data[i + 1] = d.data[i + 2] = v; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); }, false);
 grain.wrapS = grain.wrapT = THREE.RepeatWrapping; grain.repeat.set(6, 6);
-const paperMat = (map, side = THREE.FrontSide) => new THREE.MeshPhysicalMaterial({ map, side, roughness: .78, bumpMap: grain, bumpScale: .25, sheen: .15, sheenRoughness: .8, sheenColor: 0xd8c0c0, clearcoat: .08, clearcoatRoughness: .6 });
-const frosted = new THREE.MeshPhysicalMaterial({ color: 0xffffff, emissive: 0x2a2826, roughness: .3, transmission: .95, thickness: .35, envMapIntensity: 1.4, ior: 1.5, attenuationColor: 0xfff8ee, attenuationDistance: 1.5, specularIntensity: 1, clearcoat: .25, clearcoatRoughness: .4 });
+// Real printed card: the gold/orange foil is shiny metal and slightly raised, the maroon card is matte with fibre grain.
+// We read the artwork's own pixels to work out where the foil is, and build a "surface" map from it:
+//   R = height (bump), G = roughness, B = metalness.
+function surfaceFrom(tex) {
+  const src = tex.image, w = src.width, h = src.height;
+  const s = src.getContext('2d').getImageData(0, 0, w, h).data;
+  const c = document.createElement('canvas'); c.width = w; c.height = h;
+  const ctx = c.getContext('2d'), out = ctx.createImageData(w, h), d = out.data;
+  for (let i = 0; i < s.length; i += 4) {
+    const f = Math.min(1, Math.max(0, (s[i + 1] - 45) / 70));          // foil amount (gold has high green, maroon doesn't)
+    const fibre = Math.random() * 30;                                  // paper fibre noise
+    d[i] = 90 + f * 120 + fibre * (1 - f);                             // foil sits slightly proud of the card
+    d[i + 1] = 222 - f * 160 + (Math.random() - .5) * 20;              // roughness: card ~.85, foil ~.25
+    d[i + 2] = f * 255;                                                // metalness
+    d[i + 3] = 255;
+  }
+  ctx.putImageData(out, 0, 0);
+  const t = new THREE.CanvasTexture(c); t.anisotropy = 8; return t;
+}
+const paperMat = (map, side = THREE.FrontSide) => {
+  if (side === THREE.BackSide) return new THREE.MeshStandardMaterial({ map, side, roughness: .95 });
+  const surf = surfaceFrom(map);
+  return new THREE.MeshPhysicalMaterial({
+    map, side, roughness: 1, metalness: 1, roughnessMap: surf, metalnessMap: surf, bumpMap: surf, bumpScale: 1.2,
+    sheen: .35, sheenRoughness: .9, sheenColor: 0x6a3a3a, // velvety soft-touch lamination on the maroon card
+  });
+};
+// Frosted (acid-etched) glass: rough on the surface so light scatters, but light still passes through.
+// A faint micro-pitting normal texture breaks up reflections the way real etched glass does.
+const etch = canvasTex(256, 256, (ctx, w, h) => { const d = ctx.createImageData(w, h); for (let i = 0; i < d.data.length; i += 4) { d.data[i] = 128 + (Math.random() - .5) * 40; d.data[i + 1] = 128 + (Math.random() - .5) * 40; d.data[i + 2] = 255; d.data[i + 3] = 255; } ctx.putImageData(d, 0, 0); }, false);
+etch.wrapS = etch.wrapT = THREE.RepeatWrapping; etch.repeat.set(8, 8);
+const frosted = new THREE.MeshPhysicalMaterial({
+  color: 0xffffff, emissive: 0x1e1c1a, roughness: .36, transmission: .97, thickness: .45, ior: 1.5,
+  attenuationColor: 0xf5efe6, attenuationDistance: 2, specularIntensity: 1, envMapIntensity: 1.5,
+  normalMap: etch, normalScale: new THREE.Vector2(.12, .12),
+  clearcoat: .15, clearcoatRoughness: .5,
+});
 const crystal = new THREE.MeshPhysicalMaterial({ color: 0xffffff, roughness: .02, transmission: 1, thickness: .15, ior: 1.55, dispersion: 3, specularIntensity: 1, emissive: 0x1c1c22, clearcoat: 1, envMapIntensity: 3, flatShading: true });
-const champagne = new THREE.MeshStandardMaterial({ color: 0xe6cbb4, metalness: 1, roughness: .14 }); // rose-gold collar
+// brushed champagne metal collar: anisotropic highlights stretch around it like real spun metal
+const champagne = new THREE.MeshPhysicalMaterial({ color: 0xe6cbb4, metalness: 1, roughness: .22, anisotropy: .8, anisotropyRotation: Math.PI / 2, envMapIntensity: 1.4 });
 const goldMetal = new THREE.MeshStandardMaterial({ color: 0xe4c27a, metalness: 1, roughness: .16 });
 const silver = new THREE.MeshStandardMaterial({ color: 0xd0d0d4, metalness: 1, roughness: .2 });
 
@@ -240,6 +285,12 @@ const marbleTex = canvasTex(1024, 1024, (ctx, w, h) => {
 const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, .18, 96), new THREE.MeshPhysicalMaterial({ map: marbleTex, roughness: .45, clearcoat: .5, clearcoatRoughness: .3, envMapIntensity: .15 }));
 pedestal.position.y = -.09; pedestal.receiveShadow = true; scene.add(pedestal);
 const pedRing = new THREE.Mesh(new THREE.TorusGeometry(2.1, .012, 8, 160), goldMetal); pedRing.rotation.x = Math.PI / 2; scene.add(pedRing);
+// soft contact shadows (cheap): dark blurred patches right where objects touch the stand
+const blobTex = canvasTex(128, 128, (ctx) => { const g = ctx.createRadialGradient(64, 64, 0, 64, 64, 64); g.addColorStop(0, 'rgba(0,0,0,.85)'); g.addColorStop(.55, 'rgba(0,0,0,.35)'); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, 128, 128); });
+const blob = (sx, sz) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(sx, sz), new THREE.MeshBasicMaterial({ map: blobTex, transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .002; scene.add(m); return m; };
+const boxShadow = blob(1.15, 1.15);
+const bottleShadow = blob(.85, .5);
+const coverShadow = blob(1.6, .7); coverShadow.material.opacity = 0;
 
 // ================= the tube box (1 unit = 100 mm) =================
 // Short open BASE at the bottom; tall COVER sits on top and lifts off; bottle stands in the base.
@@ -279,8 +330,15 @@ const liqGeo = new THREE.ExtrudeGeometry(octShape(BW - .08, BH * .82, CH * .8), 
 liqGeo.translate(0, .045, -(BD - .07) / 2);
 const liquid = new THREE.Mesh(liqGeo, new THREE.MeshStandardMaterial({ color: 0xf6e2b8, transparent: true, opacity: .25, roughness: .2, depthWrite: false }));
 bottle.add(liquid);
-const foil = new THREE.MeshPhysicalMaterial({ map: labelTex, emissiveMap: labelTex, emissive: 0x8a6a3a, transparent: true, alphaTest: .15, metalness: .7, roughness: .3 });
+// hot-stamped gold foil: mirror-like metal that catches the studio lights as the bottle turns
+const foil = new THREE.MeshPhysicalMaterial({ map: labelTex, emissiveMap: labelTex, emissive: 0x5a4024, transparent: true, alphaTest: .15, metalness: 1, roughness: .2, envMapIntensity: 1.6, polygonOffset: true, polygonOffsetFactor: -2 });
 const label = new THREE.Mesh(new THREE.PlaneGeometry(.42, .575), foil); label.position.set(0, BH * .5, BD / 2 + .031); bottle.add(label);
+// thin dip tube running from the pump to the bottom, faintly visible through the frosted glass
+const dip = new THREE.Mesh(new THREE.CylinderGeometry(.008, .008, BH - .06, 8), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .35, roughness: .3 }));
+dip.position.y = BH / 2 + .03; bottle.add(dip);
+// thick glass base, like a real perfume bottle (slightly denser band at the bottom)
+const heel = new THREE.Mesh(new THREE.ExtrudeGeometry(octShape(BW - .02, .05, CH * .9), { depth: BD - .02, bevelEnabled: false }), new THREE.MeshStandardMaterial({ color: 0xffffff, transparent: true, opacity: .18, roughness: .5, depthWrite: false }));
+heel.geometry.translate(0, .005, -(BD - .02) / 2); bottle.add(heel);
 // champagne-metal collar (tall, smooth with fine ridges)
 const collarPts = [[.07, 0], [.088, .004], [.09, .02], [.09, .12], [.086, .135], [.06, .14]].map(([x, y]) => new THREE.Vector2(x, y));
 const collar = new THREE.Mesh(new THREE.LatheGeometry(collarPts, 64), champagne); collar.position.y = BH + .025; collar.castShadow = true; bottle.add(collar);
@@ -370,7 +428,14 @@ function applyAnimation(s) {
   // 5) crystal cap lifts off and is set down beside the bottle
   const c = seg(s, .66, .8), down = seg(s, .76, .88);
   cap.position.set(lerp(0, .4, down), CAP_Y + c * .28 - down * (CAP_Y + .28), lerp(0, .05, down));
+  // contact shadows follow whatever is touching the stand
+  boxShadow.scale.setScalar(lerp(1, .8, up));
+  bottleShadow.position.set(bottle.position.x, .003, bottle.position.z); bottleShadow.rotation.z = bottle.rotation.y;
+  bottleShadow.material.opacity = Math.pow(land, 4);
+  cover.localToWorld(tmpV.set(0, COVER_H / 2, 0)); coverShadow.position.set(tmpV.x, .002, tmpV.z);
+  coverShadow.rotation.z = cover.rotation.y; coverShadow.material.opacity = Math.pow(away, 4);
 }
+const tmpV = new THREE.Vector3();
 
 const ray = new THREE.Raycaster(), mouse = new THREE.Vector2();
 let downAt = null;
@@ -385,6 +450,7 @@ renderer.domElement.addEventListener('pointerup', e => {
 
 function resize() {
   const w = stage.clientWidth, h = stage.clientHeight;
+  renderer.setPixelRatio(pixelRatio);
   renderer.setSize(w, h);
   camera.aspect = w / h;
   if (w > 800) camera.setViewOffset(w, h, -w * .17, 0, w, h);
@@ -397,10 +463,11 @@ addEventListener('resize', resize); resize();
 // ================= loop =================
 const clock = new THREE.Clock();
 const tmp = new THREE.Vector3(), baseDist = camera.position.distanceTo(controls.target);
-let first = true, mistTimer = 1.8, pinned = null;
+let first = true, mistTimer = 1.8, pinned = null, frameAvg = 1 / 60, slowFor = 0;
 window.__setP = v => { pinned = v; }; // testing helper
 renderer.setAnimationLoop(() => {
   const dt = Math.min(clock.getDelta(), .05), t = clock.elapsedTime;
+  if (!first && scrolly.getBoundingClientRect().bottom < 0) return; // 3D is off-screen → don't render (saves battery & keeps scrolling smooth)
   progress = pinned ?? lerp(progress, target, 1 - Math.exp(-dt * 5));
   applyAnimation(progress);
   updateUI(progress);
@@ -417,5 +484,8 @@ renderer.setAnimationLoop(() => {
   dust.rotation.y = t * .02;
   controls.update();
   renderer.render(scene, camera);
+  // auto quality: if the device struggles (< ~35 fps for 2s), lower the resolution a step
+  frameAvg = lerp(frameAvg, dt, .05); slowFor = frameAvg > .028 ? slowFor + dt : 0;
+  if (slowFor > 2 && pixelRatio > 1) { pixelRatio = Math.max(1, pixelRatio - .25); slowFor = 0; resize(); }
   if (first) { first = false; const l = document.getElementById('loader'); l.style.opacity = 0; setTimeout(() => l.remove(), 900); }
 });
