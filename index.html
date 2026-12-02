@@ -1,0 +1,110 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>AURA by Ayaan — Legacy Perfume</title>
+<meta name="description" content="AURA Legacy — Where Elegance Lingers. Luxury perfume, 50ml. Explore it in 3D." />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@400;600;700&family=Cormorant+Garamond:ital,wght@0,400;0,600;1,400&family=Inter:wght@300;400;500&display=swap" rel="stylesheet" />
+<link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <header class="nav">
+    <a class="brand" href="#top"><span class="mono">A</span> AURA</a>
+    <nav>
+      <a href="#story">Story</a>
+      <a href="#notes">Notes</a>
+      <a href="#buy" class="nav-cta">Buy · Rs 3,499</a>
+    </nav>
+  </header>
+
+  <section class="hero" id="top">
+    <div id="stage"></div>
+    <div class="loader" id="loader"><div class="ring"></div><p>Preparing your experience…</p></div>
+
+    <div class="hero-copy">
+      <p class="eyebrow">By Ayaan</p>
+      <h1>AURA</h1>
+      <p class="tag">Where Elegance Lingers</p>
+      <p class="variant">LEGACY <span>· Eau de Parfum · 50 ml</span></p>
+      <div class="hero-actions">
+        <button id="openBtn" class="btn gold">✦ Open the Box</button>
+        <a href="#buy" class="btn ghost">Rs 3,499 — Buy Now</a>
+      </div>
+    </div>
+
+    <div class="hint" id="hint">
+      <span>🖱 Drag to rotate</span><span>✨ Watch it unbox</span><span>👆 Tap the box to open</span>
+    </div>
+  </section>
+
+  <section class="story" id="story">
+    <div class="wrap">
+      <p class="eyebrow">The Legacy</p>
+      <h2>More than a fragrance.<br/><em>An unforgettable presence.</em></h2>
+      <p class="lead">Crafted for those who leave a lasting impression. Sealed in a midnight-blue keepsake case with hand-finished gold trim, and housed in a sculpted black glass bottle with a matte cap.</p>
+      <div class="features">
+        <div class="card"><div class="ico">◆</div><h3>Sculpted Glass</h3><p>Faceted black glass bottle with a high-gloss finish and precision spray nozzle.</p></div>
+        <div class="card"><div class="ico">✦</div><h3>Keepsake Case</h3><p>Velvet-lined cylindrical box in royal navy with polished gold rims.</p></div>
+        <div class="card"><div class="ico">❖</div><h3>Long Lasting</h3><p>An Eau de Parfum concentration that lingers from morning to midnight.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="notes" id="notes">
+    <div class="wrap">
+      <p class="eyebrow">Fragrance Pyramid</p>
+      <h2>Notes of Legacy</h2>
+      <div class="pyramid">
+        <div class="tier"><span>Top</span><p>Bergamot · Saffron · Pink Pepper</p></div>
+        <div class="tier"><span>Heart</span><p>Rose · Oud · Amber</p></div>
+        <div class="tier"><span>Base</span><p>Sandalwood · Musk · Vanilla</p></div>
+      </div>
+      <p class="small">* Edit these notes in <code>index.html</code> to match your exact formula.</p>
+    </div>
+  </section>
+
+  <section class="buy" id="buy">
+    <div class="wrap buy-grid">
+      <div class="product-pic">
+        <img src="product.jpg" alt="AURA Legacy perfume bottle and box" onerror="this.parentElement.style.display='none'" />
+      </div>
+      <div class="buy-card">
+        <p class="eyebrow">AURA · Legacy</p>
+        <h2>Legacy Perfume</h2>
+        <p class="spec">50 ml · Made in Pakistan</p>
+        <div class="price"><span class="cur">Rs</span>3,499</div>
+        <ul class="perks">
+          <li>✓ Cash on delivery across Pakistan</li>
+          <li>✓ Comes in the signature gift box</li>
+          <li>✓ Order directly on WhatsApp</li>
+        </ul>
+        <div class="qty">
+          <button id="minus" aria-label="Decrease">−</button>
+          <span id="qty">1</span>
+          <button id="plus" aria-label="Increase">+</button>
+          <span class="total">Total: <b id="total">Rs 3,499</b></span>
+        </div>
+        <a id="orderBtn" class="btn gold big" target="_blank" rel="noopener">Order on WhatsApp</a>
+        <a class="btn ghost big" href="tel:+923070058110">Call 0307 0058110</a>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <p class="brand"><span class="mono">A</span> AURA</p>
+    <p>Be unforgettable. Be authentic.</p>
+    <p class="small">Flammable. Keep away from heat or flame. For external use only. Avoid contact with eyes. Keep out of reach of children.</p>
+    <p class="small">© <span id="yr"></span> AURA by Ayaan · Made in Pakistan</p>
+  </footer>
+
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>
